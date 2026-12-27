@@ -63,4 +63,22 @@ describe("HistoricalTimeline", () => {
 
     expect(screen.getByText(/Apollo 11/)).toBeInTheDocument();
   });
+
+  it("keeps the date, marker, and title structure", () => {
+    render(
+      <HistoricalTimeline
+        events={HISTORICAL_EVENTS.slice(-1)}
+        today={today}
+        zoomMode="full-history"
+        rangeMode="full-history"
+        expandedId={null}
+        selectedIds={[]}
+        showGaps={false}
+        onToggleEvent={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId("timeline-line")).toBeInTheDocument();
+    expect(screen.getByTestId("event-date-chatgpt")).toBeInTheDocument();
+    expect(screen.getByTestId("event-title-chatgpt")).toBeInTheDocument();
+  });
 });

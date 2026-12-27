@@ -42,7 +42,7 @@ export function TimelineEvent({
     >
       <div
         data-testid={`event-date-${event.id}`}
-        className={`pt-0.5 text-right font-sans text-xs ${event.personal ? "text-[#6a5a48]" : "text-[#5c5854]"}`}
+        className={`timeline-event-date min-w-0 pt-0.5 text-right font-sans text-xs leading-snug ${event.personal ? "text-[#6a5a48]" : "text-[#5c5854]"}`}
       >
         {dateLabel}
       </div>

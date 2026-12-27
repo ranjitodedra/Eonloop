@@ -17,3 +17,15 @@ body {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
 }
+
+/* Long BCE ranges wrap in the narrow date column on small screens. */
+.timeline-event-date {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 767px) {
+  .timeline-event-date {
+    hyphens: auto;
+  }
+}

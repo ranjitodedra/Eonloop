@@ -339,11 +339,11 @@ export function TimelineApp() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <main className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-12">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs uppercase tracking-[0.08em] text-[#8a8680]">Human History</p>
-          <h1 className="mt-1 text-3xl font-normal">Human History</h1>
+          <h1 className="mt-1 text-2xl font-normal md:text-3xl">Human History</h1>
         </div>
         <ComparisonMode enabled={compareEnabled} onToggle={handleCompareToggle} />
       </div>

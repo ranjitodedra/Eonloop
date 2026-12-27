@@ -21,10 +21,18 @@ vi.mock("@/lib/dates/historicalDate", async (importOriginal) => {
 
 describe("TimelineApp zoom navigation", () => {
   const scrollIntoView = vi.fn();
+  let scrollIntoViewCalls: { target: Element; options?: ScrollIntoViewOptions }[] = [];
 
   beforeEach(() => {
     scrollIntoView.mockReset();
-    Element.prototype.scrollIntoView = scrollIntoView;
+    scrollIntoViewCalls = [];
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      options?: ScrollIntoViewOptions,
+    ) {
+      scrollIntoViewCalls.push({ target: this, options });
+      scrollIntoView(options);
+    }) as typeof Element.prototype.scrollIntoView;
     localStorage.clear();
   });
 
@@ -191,5 +199,62 @@ describe("TimelineApp zoom navigation", () => {
     await user.click(screen.getByRole("button", { name: "Add my event" }));
     expect(screen.getByLabelText(/^Date or range$/i)).toBeInTheDocument();
     expect(header).not.toContainElement(screen.getByLabelText(/^Date or range$/i));
+  });
+
+  function expectMainChildImmediatelyAfterHeader(childMatcher: (child: Element) => boolean) {
+    const header = screen.getByRole("banner");
+    const main = header.parentElement;
+    expect(main).toBeTruthy();
+    const children = Array.from(main!.children);
+    const headerIndex = children.indexOf(header);
+    const nextChild = children[headerIndex + 1];
+    expect(nextChild).toBeTruthy();
+    expect(childMatcher(nextChild!)).toBe(true);
+  }
+
+  it("scrolls the personal event form into view after Add my event", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollIntoView.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Add my event" }));
+
+    const dateField = screen.getByLabelText(/^Date or range$/i);
+    const formRegion = screen.getByTestId("personal-event-form-region");
+    expectMainChildImmediatelyAfterHeader((child) => child.contains(dateField));
+    expect(formRegion).toContainElement(dateField);
+    await waitFor(() => {
+      expect(
+        scrollIntoViewCalls.some(
+          (call) =>
+            call.target.getAttribute("data-testid") === "personal-event-form-region" &&
+            call.options?.block === "start",
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it("scrolls the comparison panel into view when Compare is turned on", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollIntoView.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+
+    const panelHint = screen.getByText("Select two events.");
+    const panelRegion = screen.getByTestId("comparison-panel-region");
+    expectMainChildImmediatelyAfterHeader((child) => child.contains(panelHint));
+    expect(panelRegion).toContainElement(panelHint);
+    await waitFor(() => {
+      expect(
+        scrollIntoViewCalls.some(
+          (call) =>
+            call.target.getAttribute("data-testid") === "comparison-panel-region" &&
+            call.options?.block === "start",
+        ),
+      ).toBe(true);
+    });
   });
 });

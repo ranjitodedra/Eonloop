@@ -37,6 +37,13 @@ function scrollToMarker(marker: HTMLElement | null) {
   });
 }
 
+function scrollIntoViewBelowHeader(region: HTMLElement | null) {
+  if (!region || typeof region.scrollIntoView !== "function") return;
+  requestAnimationFrame(() => {
+    region.scrollIntoView({ block: "start" });
+  });
+}
+
 function scrollToTodayMarker(marker: HTMLDivElement | null) {
   scrollToMarker(marker);
 }
@@ -119,6 +126,8 @@ export function TimelineApp() {
   const pendingEventScrollId = useRef<string | null>(null);
   const pendingYearScrollRef = useRef(false);
   const timelineSectionRef = useRef<HTMLDivElement>(null);
+  const personalFormRegionRef = useRef<HTMLDivElement>(null);
+  const comparisonPanelRegionRef = useRef<HTMLDivElement>(null);
   const zoomScrollAnchorRef = useRef<ZoomScrollAnchor | null>(null);
 
   const events = useMemo(
@@ -278,6 +287,16 @@ export function TimelineApp() {
     didInitialScrollRef.current = true;
     scrollToToday();
   }, [scrollToToday]);
+
+  useEffect(() => {
+    if (!showPersonalForm) return;
+    scrollIntoViewBelowHeader(personalFormRegionRef.current);
+  }, [showPersonalForm, editingPersonal?.id]);
+
+  useEffect(() => {
+    if (!compareEnabled) return;
+    scrollIntoViewBelowHeader(comparisonPanelRegionRef.current);
+  }, [compareEnabled]);
 
   useEffect(() => {
     if (!pendingTodayScrollRef.current) return;
@@ -497,17 +516,28 @@ export function TimelineApp() {
         {saveError && !compareEnabled ? <p className="font-sans text-xs text-[#8a3b32]">{saveError}</p> : null}
       </header>
       {showPersonalForm ? (
-        <PersonalEventForm
-          key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
-          initial={editingPersonal ?? undefined}
-          onSave={handlePersonalSave}
-          onCancel={() => {
-            setPersonalFormOpen(false);
-            setEditingPersonal(null);
-          }}
-        />
+        <div
+          ref={personalFormRegionRef}
+          data-testid="personal-event-form-region"
+          className="scroll-mt-36 md:scroll-mt-40"
+        >
+          <PersonalEventForm
+            key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
+            initial={editingPersonal ?? undefined}
+            onSave={handlePersonalSave}
+            onCancel={() => {
+              setPersonalFormOpen(false);
+              setEditingPersonal(null);
+            }}
+          />
+        </div>
       ) : null}
       {compareEnabled ? (
+        <div
+          ref={comparisonPanelRegionRef}
+          data-testid="comparison-panel-region"
+          className="scroll-mt-36 md:scroll-mt-40"
+        >
         <ComparisonPanel
           collapsed={panelCollapsed}
           activeComparison={comparison}
@@ -530,6 +560,7 @@ export function TimelineApp() {
           onSelectPair={handleSelectPair}
           onToggle={() => setPanelCollapsed((current) => !current)}
         />
+        </div>
       ) : null}
       <div ref={timelineSectionRef} data-timeline-section className="scroll-mt-36 md:scroll-mt-40">
         <HistoricalTimeline

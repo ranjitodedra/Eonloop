@@ -29,6 +29,27 @@ describe("personalEvents storage", () => {
     expect(importPersonalEvents("{nope")).toEqual(importError);
   });
 
+  it("drops entries with invalid relatedEventIds when loading from storage", () => {
+    const valid = sample[0];
+    localStorage.setItem(
+      "eonloop.personalEvents",
+      JSON.stringify([
+        valid,
+        {
+          ...valid,
+          id: "bad-related-string",
+          relatedEventIds: "chatgpt",
+        },
+        {
+          ...valid,
+          id: "bad-related-mixed",
+          relatedEventIds: ["chatgpt", 42],
+        },
+      ]),
+    );
+    expect(loadPersonalEvents()).toEqual(sample);
+  });
+
   it("drops invalid entries when loading from storage", () => {
     const valid = sample[0];
     localStorage.setItem(
@@ -62,6 +83,22 @@ describe("personalEvents storage", () => {
     expect(loadPersonalEvents()).toEqual([]);
     localStorage.setItem("eonloop.personalEvents", JSON.stringify({ not: "array" }));
     expect(loadPersonalEvents()).toEqual([]);
+  });
+
+  it("rejects imports with invalid relatedEventIds", () => {
+    const base = {
+      id: "x",
+      title: "Ok",
+      personal: true,
+      start: { era: "CE" as const, year: 2000, precision: "year" as const },
+      end: { era: "CE" as const, year: 2000, precision: "year" as const },
+    };
+    expect(importPersonalEvents(JSON.stringify([{ ...base, relatedEventIds: "chatgpt" }]))).toEqual(
+      importError,
+    );
+    expect(
+      importPersonalEvents(JSON.stringify([{ ...base, relatedEventIds: ["chatgpt", null] }])),
+    ).toEqual(importError);
   });
 
   it("rejects imports with invalid personal event entries", () => {

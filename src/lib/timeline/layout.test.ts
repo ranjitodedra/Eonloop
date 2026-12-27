@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { HISTORICAL_EVENTS } from "@/data/events";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
+import { computeFullHistoryRange } from "./range";
 import { layoutTimeline } from "./layout";
 
 const range = {
@@ -101,6 +103,28 @@ describe("layoutTimeline", () => {
     const layout = layoutTimeline(sameYear, wideRange, 48);
     expect(layout.height).toBeLessThan(10_000);
     expect(layout.items[1].top - layout.items[0].top).toBeGreaterThanOrEqual(48);
+  });
+
+  it("stacks one-day-apart events on full history instead of exploding height", () => {
+    const minGapPx = 56;
+    const today = todayDate(new Date("2026-12-26T12:00:00Z"));
+    const events = [
+      ...HISTORICAL_EVENTS,
+      {
+        id: "personal-day-after-chatgpt",
+        title: "Day after ChatGPT",
+        start: { era: "CE" as const, year: 2022, month: 12, day: 1, precision: "exact" as const },
+        end: { era: "CE" as const, year: 2022, month: 12, day: 1, precision: "exact" as const },
+        description: "",
+        personal: true as const,
+      },
+    ];
+    const range = computeFullHistoryRange(events, today);
+    const layout = layoutTimeline(events, range, minGapPx);
+    expect(layout.height).toBeLessThan(2_000_000);
+    const chatgptTop = layout.items.find((item) => item.id === "chatgpt")!.top;
+    const personalTop = layout.items.find((item) => item.id === "personal-day-after-chatgpt")!.top;
+    expect(personalTop - chatgptTop).toBeGreaterThanOrEqual(minGapPx);
   });
 
   it("grows the scale when events would otherwise overlap", () => {

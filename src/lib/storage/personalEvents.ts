@@ -23,6 +23,10 @@ export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
   if (typeof event.title !== "string" || !event.title.trim()) return false;
   if (!isValidHistoricalDate(event.start)) return false;
   if (!isValidHistoricalDate(event.end)) return false;
+  if (event.relatedEventIds !== undefined) {
+    if (!Array.isArray(event.relatedEventIds)) return false;
+    if (!event.relatedEventIds.every((id) => typeof id === "string")) return false;
+  }
   return true;
 }
 

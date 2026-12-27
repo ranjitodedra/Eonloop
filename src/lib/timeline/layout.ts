@@ -20,6 +20,9 @@ export interface LayoutOptions {
   expandedExtraPx?: number;
 }
 
+/** When scale-from-gap would exceed this, stack close events at minGapPx instead. */
+const MAX_PROPORTIONAL_HEIGHT_PX = 2_000_000;
+
 export function layoutTimeline(
   events: TimelineEvent[],
   range: DayRange,
@@ -36,7 +39,10 @@ export function layoutTimeline(
   for (let i = 1; i < sorted.length; i += 1) {
     const delta = toDayIndex(sorted[i].start) - toDayIndex(sorted[i - 1].start);
     if (delta <= 0) continue;
-    pixelsPerDay = Math.max(pixelsPerDay, minGapPx / delta + Number.EPSILON);
+    const gapScale = minGapPx / delta + Number.EPSILON;
+    const nextPixelsPerDay = Math.max(pixelsPerDay, gapScale);
+    if (span * nextPixelsPerDay > MAX_PROPORTIONAL_HEIGHT_PX) continue;
+    pixelsPerDay = nextPixelsPerDay;
   }
 
   const items = sorted.map((event) => ({

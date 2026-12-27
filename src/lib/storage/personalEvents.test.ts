@@ -29,6 +29,41 @@ describe("personalEvents storage", () => {
     expect(importPersonalEvents("{nope")).toEqual(importError);
   });
 
+  it("drops invalid entries when loading from storage", () => {
+    const valid = sample[0];
+    localStorage.setItem(
+      "eonloop.personalEvents",
+      JSON.stringify([
+        valid,
+        { id: "", title: "No id", personal: true, start: valid.start, end: valid.end },
+        { title: "Missing id", personal: true, start: valid.start, end: valid.end },
+        {
+          id: "not-personal",
+          title: "Not personal",
+          personal: false,
+          start: valid.start,
+          end: valid.end,
+        },
+        {
+          id: "bad-year",
+          title: "Year zero",
+          personal: true,
+          start: { era: "CE", year: 0, precision: "year" },
+          end: valid.end,
+        },
+        { id: "x", title: "  ", personal: true, start: valid.start, end: valid.end },
+      ]),
+    );
+    expect(loadPersonalEvents()).toEqual(sample);
+  });
+
+  it("returns empty array for corrupt or non-array stored JSON", () => {
+    localStorage.setItem("eonloop.personalEvents", "{nope");
+    expect(loadPersonalEvents()).toEqual([]);
+    localStorage.setItem("eonloop.personalEvents", JSON.stringify({ not: "array" }));
+    expect(loadPersonalEvents()).toEqual([]);
+  });
+
   it("rejects imports with invalid personal event entries", () => {
     expect(importPersonalEvents(JSON.stringify([{ id: "x", title: "  " }]))).toEqual(importError);
     expect(importPersonalEvents(JSON.stringify([{ id: "x", title: "Ok", start: null }]))).toEqual(
@@ -40,8 +75,34 @@ describe("personalEvents storage", () => {
           {
             id: "x",
             title: "Bad year",
+            personal: true,
             start: { era: "CE", year: 0, precision: "year" },
             end: { era: "CE", year: 1999, precision: "year" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            title: "No id",
+            personal: true,
+            start: { era: "CE", year: 2000, precision: "year" },
+            end: { era: "CE", year: 2000, precision: "year" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            id: "x",
+            title: "Not personal",
+            personal: false,
+            start: { era: "CE", year: 2000, precision: "year" },
+            end: { era: "CE", year: 2000, precision: "year" },
           },
         ]),
       ),
@@ -56,6 +117,7 @@ describe("personalEvents storage", () => {
           {
             id: "new",
             title: "Valid",
+            personal: true,
             start: { era: "CE", year: 2001, precision: "year" },
             end: { era: "CE", year: 0, precision: "year" },
           },

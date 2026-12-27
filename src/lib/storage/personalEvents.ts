@@ -18,6 +18,8 @@ function isValidHistoricalDate(value: unknown): value is HistoricalDate {
 export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
   if (!value || typeof value !== "object") return false;
   const event = value as TimelineEvent;
+  if (typeof event.id !== "string" || !event.id.trim()) return false;
+  if (event.personal !== true) return false;
   if (typeof event.title !== "string" || !event.title.trim()) return false;
   if (!isValidHistoricalDate(event.start)) return false;
   if (!isValidHistoricalDate(event.end)) return false;
@@ -28,8 +30,9 @@ export function loadPersonalEvents(): TimelineEvent[] {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as TimelineEvent[];
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isValidPersonalEvent);
   } catch {
     return [];
   }

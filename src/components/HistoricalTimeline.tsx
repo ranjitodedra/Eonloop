@@ -1,7 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
-import { toDayIndex } from "@/lib/dates/historicalDate";
+import { toDayIndex, wholeYearsBetween } from "@/lib/dates/historicalDate";
 import { layoutTimeline } from "@/lib/timeline/layout";
 import { resolveTimelineRange } from "@/lib/timeline/range";
 import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } from "@/types/timeline";
@@ -24,6 +24,9 @@ export function HistoricalTimeline({
   onSelectToday,
   todaySelected = false,
   comparisonBracket = null,
+  yearScrollTarget = null,
+  yearScrollMarkerRef,
+  registerEventMarker,
 }: {
   events: TimelineEventType[];
   today: HistoricalDate;
@@ -39,6 +42,9 @@ export function HistoricalTimeline({
   onSelectToday?: () => void;
   todaySelected?: boolean;
   comparisonBracket?: { topA: number; topB: number; color: string } | null;
+  yearScrollTarget?: HistoricalDate | null;
+  yearScrollMarkerRef?: RefObject<HTMLDivElement | null>;
+  registerEventMarker?: (id: string, element: HTMLElement | null) => void;
 }) {
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
   const baseLayout = layoutTimeline(events, range);
@@ -50,6 +56,8 @@ export function HistoricalTimeline({
   const todayIndex = toDayIndex(today);
   const showToday = todayIndex >= range.start && todayIndex <= range.end;
   const todayTop = (todayIndex - range.start) * layout.pixelsPerDay;
+  const yearScrollTop =
+    yearScrollTarget === null ? null : (toDayIndex(yearScrollTarget) - range.start) * layout.pixelsPerDay;
   const titles = new Map(events.map((event) => [event.id, event.title]));
 
   const bracketTop =
@@ -114,9 +122,42 @@ export function HistoricalTimeline({
             selected={selectedIds.includes(event.id)}
             relatedTitles={(event.relatedEventIds ?? []).map((id) => titles.get(id) ?? id)}
             onToggle={() => onToggleEvent(event.id)}
+            markerRef={registerEventMarker ? (element) => registerEventMarker(event.id, element) : undefined}
           />
         );
       })}
+      {showGaps
+        ? layout.items.map((item, index) => {
+            if (index === 0) return null;
+            const previous = events.find((entry) => entry.id === layout.items[index - 1].id);
+            const current = events.find((entry) => entry.id === item.id);
+            if (!previous || !current) return null;
+            const years = wholeYearsBetween(previous.start, current.start);
+            if (years < 2) return null;
+            const top = (layout.items[index - 1].top + item.top) / 2;
+            const label = years === 1 ? "1 year later" : `${years} years later`;
+            return (
+              <div
+                key={`gap-${item.id}`}
+                className="pointer-events-none absolute left-0 right-0 grid grid-cols-[5.5rem_1.25rem_1fr] gap-x-3 md:grid-cols-[7.5rem_1.25rem_1fr]"
+                style={{ top }}
+              >
+                <div />
+                <div />
+                <p className="font-sans text-xs text-[#8a8680]">{label}</p>
+              </div>
+            );
+          })
+        : null}
+      {yearScrollTop !== null && yearScrollMarkerRef ? (
+        <div
+          ref={yearScrollMarkerRef}
+          data-testid="year-scroll-marker"
+          className="pointer-events-none absolute left-0 h-px w-full opacity-0"
+          style={{ top: yearScrollTop }}
+          aria-hidden
+        />
+      ) : null}
       {showToday ? (
         <div
           ref={todayMarkerRef}
@@ -151,7 +192,6 @@ export function HistoricalTimeline({
           )}
         </div>
       ) : null}
-      {showGaps ? null : null}
     </div>
   );
 }

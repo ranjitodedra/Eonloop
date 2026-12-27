@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { compareEvents, todayAsEvent } from "@/lib/compare/compareEvents";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
+import { filterEvents } from "@/lib/filters/filterEvents";
 import {
   exportPersonalEvents,
   importPersonalEvents,
@@ -13,20 +14,26 @@ import {
 import { loadComparisons, saveComparisons } from "@/lib/storage/comparisons";
 import { layoutTimeline } from "@/lib/timeline/layout";
 import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
-import type { CompareMethod, ComparisonPair, TimelineEvent, ZoomMode } from "@/types/timeline";
+import type { Category, CompareMethod, ComparisonPair, HistoricalDate, TimelineEvent, ZoomMode } from "@/types/timeline";
 import { ComparisonMode } from "./ComparisonMode";
 import { ComparisonPanel } from "./ComparisonPanel";
+import { DateNavigator } from "./DateNavigator";
 import { HistoricalTimeline } from "./HistoricalTimeline";
 import { PersonalEventForm } from "./PersonalEventForm";
+import { TimelineFilters } from "./TimelineFilters";
 import { TimelineZoomControls } from "./TimelineZoomControls";
 
 const COMPARISON_COLORS = ["#8a7358", "#6d7c6b", "#6b7280"];
 
-function scrollToTodayMarker(marker: HTMLDivElement | null) {
+function scrollToMarker(marker: HTMLElement | null) {
   if (!marker || typeof marker.scrollIntoView !== "function") return;
   requestAnimationFrame(() => {
     marker.scrollIntoView({ block: "center" });
   });
+}
+
+function scrollToTodayMarker(marker: HTMLDivElement | null) {
+  scrollToMarker(marker);
 }
 
 function resolveTimelineEvent(
@@ -70,22 +77,31 @@ export function TimelineApp() {
   const [personalFormOpen, setPersonalFormOpen] = useState(false);
   const [editingPersonal, setEditingPersonal] = useState<TimelineEvent | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [showGaps, setShowGaps] = useState(false);
+  const [yearScrollTarget, setYearScrollTarget] = useState<HistoricalDate | null>(null);
   const todayMarkerRef = useRef<HTMLDivElement>(null);
+  const yearScrollMarkerRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const eventMarkerRefs = useRef(new Map<string, HTMLElement>());
   const didInitialScrollRef = useRef(false);
   const pendingTodayScrollRef = useRef(false);
+  const pendingEventScrollId = useRef<string | null>(null);
+  const pendingYearScrollRef = useRef(false);
 
   const events = useMemo(
     () => [...HISTORICAL_EVENTS, ...personalEvents],
     [personalEvents],
   );
 
+  const visibleEvents = useMemo(() => filterEvents(events, categories), [events, categories]);
+
   useEffect(() => {
     setPairs(loadComparisons());
     setPersonalEvents(loadPersonalEvents());
   }, []);
 
-  const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
+  const range = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
   const rangeLabel = formatVisibleRangeLabel(range, today);
 
   const comparison = useMemo(() => {
@@ -219,9 +235,48 @@ export function TimelineApp() {
     scrollToToday();
   }, [zoomMode, rangeMode, scale, scrollToToday]);
 
+  const registerEventMarker = useCallback((id: string, element: HTMLElement | null) => {
+    if (element) eventMarkerRefs.current.set(id, element);
+    else eventMarkerRefs.current.delete(id);
+  }, []);
+
+  useEffect(() => {
+    if (pendingEventScrollId.current) {
+      const marker = eventMarkerRefs.current.get(pendingEventScrollId.current);
+      if (marker) {
+        scrollToMarker(marker);
+        pendingEventScrollId.current = null;
+      }
+    }
+    if (pendingYearScrollRef.current) {
+      pendingYearScrollRef.current = false;
+      scrollToMarker(yearScrollMarkerRef.current);
+    }
+  }, [zoomMode, rangeMode, scale, visibleEvents, yearScrollTarget]);
+
+  const handleSelectSearchEvent = (id: string) => {
+    setExpandedId(id);
+    const marker = eventMarkerRefs.current.get(id);
+    if (marker) scrollToMarker(marker);
+    else pendingEventScrollId.current = id;
+  };
+
+  const handleJumpToYear = (date: HistoricalDate) => {
+    setYearScrollTarget(date);
+    const dayIndex = toDayIndex(date);
+    const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
+    if (dayIndex < currentRange.start || dayIndex > currentRange.end) {
+      setZoomMode("full-history");
+      setRangeMode("full-history");
+      pendingYearScrollRef.current = true;
+      return;
+    }
+    scrollToMarker(yearScrollMarkerRef.current);
+  };
+
   const handleToday = () => {
     const todayIndex = toDayIndex(today);
-    const currentRange = resolveTimelineRange(zoomMode, rangeMode, events, today);
+    const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
     if (todayIndex < currentRange.start || todayIndex > currentRange.end) {
       setZoomMode("full-history");
       setRangeMode("full-history");
@@ -288,18 +343,33 @@ export function TimelineApp() {
         </div>
         <ComparisonMode enabled={compareEnabled} onToggle={handleCompareToggle} />
       </div>
+      <TimelineFilters
+        selected={categories}
+        onChange={(next) => {
+          setCategories(next);
+          if (next.length > 0) applyAutoFit();
+        }}
+      />
+      <DateNavigator events={events} onSelectEvent={handleSelectSearchEvent} onJumpToYear={handleJumpToYear} />
+      <label className="mt-3 flex items-center gap-2 font-sans text-xs text-[#6b6762]">
+        <input type="checkbox" checked={showGaps} onChange={(event) => setShowGaps(event.target.checked)} />
+        Show time gaps
+      </label>
       <HistoricalTimeline
-        events={events}
+        events={visibleEvents}
         today={today}
         zoomMode={zoomMode}
         rangeMode={rangeMode}
         scale={scale}
         expandedId={expandedId}
         selectedIds={selectedIds}
-        showGaps={false}
+        showGaps={showGaps}
         compareMode={compareEnabled}
         todaySelected={selectedIds.includes("today")}
         comparisonBracket={comparisonBracket}
+        yearScrollTarget={yearScrollTarget}
+        yearScrollMarkerRef={yearScrollMarkerRef}
+        registerEventMarker={registerEventMarker}
         onSelectToday={() => handleCompareSelect("today")}
         onToggleEvent={(id) => {
           if (compareEnabled) {

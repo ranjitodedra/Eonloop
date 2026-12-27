@@ -6,6 +6,7 @@ import {
   parsePersonalEventDate,
 } from "@/lib/dates/parsePersonalEventDate";
 import type { Category, TimelineEvent } from "@/types/timeline";
+import { FILTER_CATEGORIES } from "./TimelineFilters";
 
 export function PersonalEventForm({
   initial,
@@ -79,11 +80,18 @@ export function PersonalEventForm({
       </label>
       <label className="mt-3 block">
         Category
-        <input
+        <select
           value={category}
           onChange={(e) => setCategory(e.target.value as Category | "")}
-          className="mt-1 w-full border border-[#d8d4ce] px-2 py-1"
-        />
+          className="mt-1 w-full border border-[#d8d4ce] bg-white px-2 py-1"
+        >
+          <option value="">None</option>
+          {FILTER_CATEGORIES.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="mt-3 block">
         Source URL

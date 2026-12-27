@@ -12,6 +12,7 @@ export function TimelineEvent({
   selected,
   relatedTitles,
   onToggle,
+  markerRef,
 }: {
   event: TimelineEventType;
   today: HistoricalDate;
@@ -20,6 +21,7 @@ export function TimelineEvent({
   selected: boolean;
   relatedTitles: string[];
   onToggle: () => void;
+  markerRef?: (element: HTMLElement | null) => void;
 }) {
   const sameCalendarDay =
     event.start.year === event.end.year &&
@@ -34,6 +36,7 @@ export function TimelineEvent({
 
   return (
     <article
+      ref={markerRef}
       className="absolute left-0 right-0 grid grid-cols-[5.5rem_1.25rem_1fr] gap-x-3 md:grid-cols-[7.5rem_1.25rem_1fr]"
       style={{ top }}
     >

@@ -123,8 +123,19 @@ export function TimelineApp() {
     setRangeMode("auto-fit");
   }, []);
 
+  const personalEventDatesChanged = (before: TimelineEvent, after: TimelineEvent) => {
+    const sameDate = (a: TimelineEvent["start"], b: TimelineEvent["start"]) =>
+      a.era === b.era &&
+      a.year === b.year &&
+      a.month === b.month &&
+      a.day === b.day &&
+      a.precision === b.precision;
+    return !sameDate(before.start, after.start) || !sameDate(before.end, after.end);
+  };
+
   const handlePersonalSave = (event: TimelineEvent) => {
-    const isEdit = personalEvents.some((entry) => entry.id === event.id);
+    const existing = personalEvents.find((entry) => entry.id === event.id);
+    const isEdit = Boolean(existing);
     const next = isEdit
       ? personalEvents.map((entry) => (entry.id === event.id ? event : entry))
       : [...personalEvents, event];
@@ -132,7 +143,9 @@ export function TimelineApp() {
     setPersonalFormOpen(false);
     setEditingPersonal(null);
     setExpandedId(event.id);
-    if (!isEdit) applyAutoFit();
+    if (!isEdit || (existing && personalEventDatesChanged(existing, event))) {
+      applyAutoFit();
+    }
   };
 
   const handlePersonalDelete = (id: string) => {
@@ -169,6 +182,7 @@ export function TimelineApp() {
       }
     }
     if (!persistPersonalEvents(merged)) return;
+    applyAutoFit();
   };
 
   const expandedPersonal =

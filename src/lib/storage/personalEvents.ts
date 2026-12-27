@@ -1,6 +1,28 @@
-import type { TimelineEvent } from "@/types/timeline";
+import type { HistoricalDate, TimelineEvent } from "@/types/timeline";
 
 const KEY = "eonloop.personalEvents";
+
+const IMPORT_ERROR = "Could not import personal events." as const;
+
+function isValidHistoricalDate(value: unknown): value is HistoricalDate {
+  if (!value || typeof value !== "object") return false;
+  const date = value as HistoricalDate;
+  if (date.era !== "BCE" && date.era !== "CE") return false;
+  if (typeof date.year !== "number" || date.year === 0 || !Number.isFinite(date.year)) {
+    return false;
+  }
+  if (typeof date.precision !== "string" || !date.precision) return false;
+  return true;
+}
+
+export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
+  if (!value || typeof value !== "object") return false;
+  const event = value as TimelineEvent;
+  if (typeof event.title !== "string" || !event.title.trim()) return false;
+  if (!isValidHistoricalDate(event.start)) return false;
+  if (!isValidHistoricalDate(event.end)) return false;
+  return true;
+}
 
 export function loadPersonalEvents(): TimelineEvent[] {
   try {
@@ -32,10 +54,11 @@ export function importPersonalEvents(
   json: string,
 ): { ok: true; events: TimelineEvent[] } | { ok: false; message: string } {
   try {
-    const parsed = JSON.parse(json) as TimelineEvent[];
+    const parsed: unknown = JSON.parse(json);
     if (!Array.isArray(parsed)) throw new Error("invalid");
+    if (!parsed.every(isValidPersonalEvent)) throw new Error("invalid");
     return { ok: true, events: parsed };
   } catch {
-    return { ok: false, message: "Could not import personal events." };
+    return { ok: false, message: IMPORT_ERROR };
   }
 }

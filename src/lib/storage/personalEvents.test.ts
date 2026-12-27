@@ -12,6 +12,11 @@ const sample = [
   },
 ];
 
+const importError = {
+  ok: false as const,
+  message: "Could not import personal events.",
+};
+
 describe("personalEvents storage", () => {
   beforeEach(() => localStorage.clear());
 
@@ -21,9 +26,47 @@ describe("personalEvents storage", () => {
   });
 
   it("rejects invalid import JSON and keeps going", () => {
-    expect(importPersonalEvents("{nope")).toEqual({
-      ok: false,
-      message: "Could not import personal events.",
-    });
+    expect(importPersonalEvents("{nope")).toEqual(importError);
+  });
+
+  it("rejects imports with invalid personal event entries", () => {
+    expect(importPersonalEvents(JSON.stringify([{ id: "x", title: "  " }]))).toEqual(importError);
+    expect(importPersonalEvents(JSON.stringify([{ id: "x", title: "Ok", start: null }]))).toEqual(
+      importError,
+    );
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            id: "x",
+            title: "Bad year",
+            start: { era: "CE", year: 0, precision: "year" },
+            end: { era: "CE", year: 1999, precision: "year" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+  });
+
+  it("leaves stored events unchanged when import validation fails", () => {
+    expect(savePersonalEvents(sample)).toEqual({ ok: true });
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            id: "new",
+            title: "Valid",
+            start: { era: "CE", year: 2001, precision: "year" },
+            end: { era: "CE", year: 0, precision: "year" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+    expect(loadPersonalEvents()).toEqual(sample);
+  });
+
+  it("accepts a valid personal events array", () => {
+    const payload = JSON.stringify(sample);
+    expect(importPersonalEvents(payload)).toEqual({ ok: true, events: sample });
   });
 });

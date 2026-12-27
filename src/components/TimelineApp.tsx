@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { compareEvents, todayAsEvent } from "@/lib/compare/compareEvents";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
+import {
+  exportPersonalEvents,
+  importPersonalEvents,
+  loadPersonalEvents,
+  savePersonalEvents,
+} from "@/lib/storage/personalEvents";
 import { loadComparisons, saveComparisons } from "@/lib/storage/comparisons";
 import { layoutTimeline } from "@/lib/timeline/layout";
 import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
@@ -11,6 +17,7 @@ import type { CompareMethod, ComparisonPair, TimelineEvent, ZoomMode } from "@/t
 import { ComparisonMode } from "./ComparisonMode";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { HistoricalTimeline } from "./HistoricalTimeline";
+import { PersonalEventForm } from "./PersonalEventForm";
 import { TimelineZoomControls } from "./TimelineZoomControls";
 
 const COMPARISON_COLORS = ["#8a7358", "#6d7c6b", "#6b7280"];
@@ -59,14 +66,23 @@ export function TimelineApp() {
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [activePairId, setActivePairId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [personalEvents, setPersonalEvents] = useState<TimelineEvent[]>([]);
+  const [personalFormOpen, setPersonalFormOpen] = useState(false);
+  const [editingPersonal, setEditingPersonal] = useState<TimelineEvent | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const todayMarkerRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const didInitialScrollRef = useRef(false);
   const pendingTodayScrollRef = useRef(false);
 
-  const events = HISTORICAL_EVENTS;
+  const events = useMemo(
+    () => [...HISTORICAL_EVENTS, ...personalEvents],
+    [personalEvents],
+  );
 
   useEffect(() => {
     setPairs(loadComparisons());
+    setPersonalEvents(loadPersonalEvents());
   }, []);
 
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
@@ -90,6 +106,77 @@ export function TimelineApp() {
     if (topA === null || topB === null) return null;
     return { topA, topB, color: bracketColor };
   }, [selectedIds, events, range, scale, today, bracketColor]);
+
+  const persistPersonalEvents = useCallback((next: TimelineEvent[]) => {
+    const result = savePersonalEvents(next);
+    if (!result.ok) {
+      setSaveError(result.message);
+      return false;
+    }
+    setPersonalEvents(next);
+    setSaveError(null);
+    return true;
+  }, []);
+
+  const applyAutoFit = useCallback(() => {
+    setZoomMode("auto-fit");
+    setRangeMode("auto-fit");
+  }, []);
+
+  const handlePersonalSave = (event: TimelineEvent) => {
+    const isEdit = personalEvents.some((entry) => entry.id === event.id);
+    const next = isEdit
+      ? personalEvents.map((entry) => (entry.id === event.id ? event : entry))
+      : [...personalEvents, event];
+    if (!persistPersonalEvents(next)) return;
+    setPersonalFormOpen(false);
+    setEditingPersonal(null);
+    setExpandedId(event.id);
+    if (!isEdit) applyAutoFit();
+  };
+
+  const handlePersonalDelete = (id: string) => {
+    const next = personalEvents.filter((entry) => entry.id !== id);
+    if (!persistPersonalEvents(next)) return;
+    setExpandedId(null);
+    setEditingPersonal(null);
+    setPersonalFormOpen(false);
+    applyAutoFit();
+  };
+
+  const handleExportPersonal = () => {
+    const blob = new Blob([exportPersonalEvents(personalEvents)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "personal-events.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = async (file: File) => {
+    setImportError(null);
+    const text = await file.text();
+    const result = importPersonalEvents(text);
+    if (!result.ok) {
+      setImportError(result.message);
+      return;
+    }
+    const merged = [...personalEvents];
+    for (const event of result.events) {
+      if (!merged.some((entry) => entry.id === event.id)) {
+        merged.push({ ...event, personal: true });
+      }
+    }
+    if (!persistPersonalEvents(merged)) return;
+  };
+
+  const expandedPersonal =
+    expandedId && !compareEnabled
+      ? personalEvents.find((entry) => entry.id === expandedId) ?? null
+      : null;
+
+  const showPersonalForm = personalFormOpen || editingPersonal !== null;
 
   const persistPairs = useCallback((next: ComparisonPair[]) => {
     const result = saveComparisons(next);
@@ -209,6 +296,75 @@ export function TimelineApp() {
         }}
         todayMarkerRef={todayMarkerRef}
       />
+      <section className="mt-8 font-sans text-sm">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="border border-[#d8d4ce] px-3 py-1"
+            onClick={() => {
+              setEditingPersonal(null);
+              setPersonalFormOpen(true);
+              setImportError(null);
+            }}
+          >
+            Add my event
+          </button>
+          <button type="button" className="border border-[#d8d4ce] px-3 py-1" onClick={handleExportPersonal}>
+            Export JSON
+          </button>
+          <button
+            type="button"
+            className="border border-[#d8d4ce] px-3 py-1"
+            onClick={() => importInputRef.current?.click()}
+          >
+            Import JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) await handleImportFile(file);
+            }}
+          />
+        </div>
+        {importError ? <p className="mt-2 text-[#8a3b32]">{importError}</p> : null}
+        {saveError && !compareEnabled ? <p className="mt-2 text-[#8a3b32]">{saveError}</p> : null}
+        {expandedPersonal && !showPersonalForm ? (
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              className="border border-[#d8d4ce] px-3 py-1"
+              onClick={() => {
+                setPersonalFormOpen(false);
+                setEditingPersonal(expandedPersonal);
+              }}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className="border border-[#d8d4ce] px-3 py-1"
+              onClick={() => handlePersonalDelete(expandedPersonal.id)}
+            >
+              Delete
+            </button>
+          </div>
+        ) : null}
+        {showPersonalForm ? (
+          <PersonalEventForm
+            initial={editingPersonal ?? undefined}
+            onSave={handlePersonalSave}
+            onCancel={() => {
+              setPersonalFormOpen(false);
+              setEditingPersonal(null);
+            }}
+          />
+        ) : null}
+      </section>
       <TimelineZoomControls
         mode={zoomMode}
         rangeLabel={rangeLabel}

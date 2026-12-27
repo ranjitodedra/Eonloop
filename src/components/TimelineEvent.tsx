@@ -21,14 +21,16 @@ export function TimelineEvent({
   relatedTitles: string[];
   onToggle: () => void;
 }) {
-  const dateLabel =
-    event.start === event.end ||
-    (event.start.year === event.end.year &&
-      event.start.era === event.end.era &&
-      event.start.month === event.end.month &&
-      event.start.day === event.end.day)
-      ? formatHistoricalDate(event.start)
-      : formatHistoricalRange(event.start, event.end);
+  const sameCalendarDay =
+    event.start.year === event.end.year &&
+    event.start.era === event.end.era &&
+    event.start.month === event.end.month &&
+    event.start.day === event.end.day &&
+    event.start.precision === event.end.precision;
+
+  const dateLabel = sameCalendarDay
+    ? formatHistoricalDate(event.start)
+    : formatHistoricalRange(event.start, event.end);
 
   return (
     <article

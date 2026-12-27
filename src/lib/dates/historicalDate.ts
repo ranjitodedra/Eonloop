@@ -68,12 +68,16 @@ export function formatHistoricalRange(start: HistoricalDate, end: HistoricalDate
     return `${formatHistoricalDate(start)} – ${formatHistoricalDate(end)}`;
   }
   const left = start.precision === "approximate" ? `c. ${start.year}` : `${start.year}`;
-  const right = `${end.year}`;
-  const era = start.era === "BCE" && end.era === "BCE" ? " BCE" : "";
+  const right = end.precision === "approximate" ? `c. ${end.year}` : `${end.year}`;
   if (start.era === end.era && start.year === end.year && !start.month) {
     return formatHistoricalDate(start);
   }
-  if (start.era === "BCE" && end.era === "BCE") return `${left}–${right}${era}`;
+  if (start.era === "BCE" && end.era === "BCE") return `${left}–${right} BCE`;
+  if (start.era !== end.era) {
+    const leftLabeled = start.era === "BCE" ? `${left} BCE` : left;
+    const rightLabeled = end.era === "BCE" ? `${right} BCE` : right;
+    return `${leftLabeled}–${rightLabeled}`;
+  }
   if (start.precision === "exact" || end.precision === "exact") {
     return `${start.year}–${end.year}`;
   }
@@ -112,6 +116,7 @@ export function parseYearQuery(query: string): HistoricalDate | null {
   const match = trimmed.match(/^(\d+)\s*(BCE|BC|CE|AD)?$/i);
   if (!match) return null;
   const year = Number(match[1]);
+  if (year === 0) return null;
   const token = (match[2] ?? "CE").toUpperCase();
   const era = token === "BCE" || token === "BC" ? "BCE" : "CE";
   return { era, year, precision: "year" };

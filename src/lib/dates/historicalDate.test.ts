@@ -53,4 +53,20 @@ describe("historicalDate", () => {
     expect(parseYearQuery("776 BCE")).toEqual(bce(776));
     expect(parseYearQuery("Newton")).toBeNull();
   });
+
+  it("rejects year zero in parseYearQuery", () => {
+    expect(parseYearQuery("0")).toBeNull();
+    expect(parseYearQuery("0 BCE")).toBeNull();
+    expect(parseYearQuery("0 CE")).toBeNull();
+  });
+
+  it("formats mixed BCE–CE year-level ranges with era labels", () => {
+    expect(formatHistoricalRange(bce(1200), ce(1))).toBe("1200 BCE–1");
+    expect(formatHistoricalRange(bce(500, "approximate"), ce(100))).toBe("c. 500 BCE–100");
+    expect(formatHistoricalRange(ce(100), bce(50))).toBe("100–50 BCE");
+  });
+
+  it("exactDifference across the BCE/CE boundary skips year zero", () => {
+    expect(exactDifference(bce(1), ce(1))).toEqual({ years: 1, months: 0, days: 0 });
+  });
 });

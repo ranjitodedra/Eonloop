@@ -9,12 +9,15 @@ const moon = HISTORICAL_EVENTS.find((event) => event.id === "moon-landing")!;
 
 describe("compareEvents", () => {
   it("compares WWI and WWII start-to-start and end-to-start", () => {
-    expect(compareEvents(wwi, wwii, "start-to-start", today).label).toBe(
-      "25 years apart (start-to-start).",
-    );
-    expect(compareEvents(wwi, wwii, "end-to-start", today).label).toBe(
-      "21 years apart (end-to-start).",
-    );
+    const startToStart = compareEvents(wwi, wwii, "start-to-start", today);
+    expect(startToStart.label).toBe("25 years apart (start-to-start).");
+    expect(startToStart.eventAComparedDate).toBe("28 July 1914");
+    expect(startToStart.eventBComparedDate).toBe("1 September 1939");
+
+    const endToStart = compareEvents(wwi, wwii, "end-to-start", today);
+    expect(endToStart.label).toBe("21 years apart (end-to-start).");
+    expect(endToStart.eventAComparedDate).toBe("11 November 1918");
+    expect(endToStart.eventBComparedDate).toBe("1 September 1939");
   });
 
   it("compares an event with Today", () => {

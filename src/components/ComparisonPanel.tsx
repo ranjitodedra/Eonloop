@@ -1,3 +1,7 @@
+import {
+  formatComparisonSecondaryDetail,
+  type ComparisonResult,
+} from "@/lib/compare/compareEvents";
 import type { CompareMethod, ComparisonPair } from "@/types/timeline";
 
 const METHOD_LABELS: Record<CompareMethod, string> = {
@@ -8,8 +12,7 @@ const METHOD_LABELS: Record<CompareMethod, string> = {
 
 export function ComparisonPanel({
   collapsed,
-  activeLabel,
-  activeDetail,
+  activeComparison,
   method,
   pairs,
   onMethodChange,
@@ -19,10 +22,10 @@ export function ComparisonPanel({
   onSelectPair,
   onToggle,
   saveDisabled,
+  saveError,
 }: {
   collapsed: boolean;
-  activeLabel: string | null;
-  activeDetail?: string | null;
+  activeComparison: ComparisonResult | null;
   method: CompareMethod;
   pairs: ComparisonPair[];
   onMethodChange: (method: CompareMethod) => void;
@@ -32,6 +35,7 @@ export function ComparisonPanel({
   onSelectPair?: (pair: ComparisonPair) => void;
   onToggle: () => void;
   saveDisabled?: boolean;
+  saveError?: string | null;
 }) {
   const handleRenameClick = (pair: ComparisonPair) => {
     const next = window.prompt("Rename comparison", pair.name);
@@ -40,6 +44,8 @@ export function ComparisonPanel({
     if (trimmed) onRename(pair.id, trimmed);
   };
 
+  const secondaryDetail = activeComparison ? formatComparisonSecondaryDetail(activeComparison) : null;
+
   return (
     <aside className="mt-6 border border-[#e4e0da] bg-white p-4 font-sans text-sm">
       <button type="button" onClick={onToggle} className="text-xs uppercase tracking-wide text-[#8a8680]">
@@ -47,10 +53,20 @@ export function ComparisonPanel({
       </button>
       {collapsed ? null : (
         <div className="mt-3">
-          {activeLabel ? (
-            <div>
-              <p className="font-medium text-[#1c1c1c]">{activeLabel}</p>
-              {activeDetail ? <p className="mt-0.5 text-xs text-[#8a8680]">{activeDetail}</p> : null}
+          {activeComparison ? (
+            <div className="space-y-2">
+              <ul className="space-y-1 text-[#1c1c1c]">
+                <li>
+                  <span className="font-medium">{activeComparison.eventATitle}</span>
+                  <span className="text-[#5c5854]"> · {activeComparison.eventAComparedDate}</span>
+                </li>
+                <li>
+                  <span className="font-medium">{activeComparison.eventBTitle}</span>
+                  <span className="text-[#5c5854]"> · {activeComparison.eventBComparedDate}</span>
+                </li>
+              </ul>
+              <p className="font-medium text-[#1c1c1c]">{activeComparison.label}</p>
+              {secondaryDetail ? <p className="text-xs text-[#8a8680]">{secondaryDetail}</p> : null}
             </div>
           ) : (
             <p className="text-[#8a8680]">Select two events.</p>
@@ -80,6 +96,7 @@ export function ComparisonPanel({
           >
             Save
           </button>
+          {saveError ? <p className="mt-2 text-xs text-[#8a4a44]">{saveError}</p> : null}
           <ul className="mt-4 space-y-2 text-xs text-[#5c5854]">
             {pairs.map((pair) => (
               <li key={pair.id} className="flex items-center justify-between gap-2">

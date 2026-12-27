@@ -46,18 +46,6 @@ function markerTopForId(
   return item ? item.top * scale : null;
 }
 
-function formatComparisonDetail(result: ReturnType<typeof compareEvents>): string | null {
-  if (result.yearLevel) return null;
-  const parts: string[] = [];
-  if (result.months !== undefined && result.months > 0) {
-    parts.push(`${result.months} month${result.months === 1 ? "" : "s"}`);
-  }
-  if (result.days !== undefined && result.days > 0) {
-    parts.push(`${result.days} day${result.days === 1 ? "" : "s"}`);
-  }
-  return parts.length > 0 ? parts.join(", ") : null;
-}
-
 export function TimelineApp() {
   const today = useMemo(() => todayDate(), []);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -70,6 +58,7 @@ export function TimelineApp() {
   const [pairs, setPairs] = useState<ComparisonPair[]>([]);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [activePairId, setActivePairId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const todayMarkerRef = useRef<HTMLDivElement>(null);
   const didInitialScrollRef = useRef(false);
   const pendingTodayScrollRef = useRef(false);
@@ -103,8 +92,14 @@ export function TimelineApp() {
   }, [selectedIds, events, range, scale, today, bracketColor]);
 
   const persistPairs = useCallback((next: ComparisonPair[]) => {
+    const result = saveComparisons(next);
+    if (!result.ok) {
+      setSaveError(result.message);
+      return false;
+    }
     setPairs(next);
-    saveComparisons(next);
+    setSaveError(null);
+    return true;
   }, []);
 
   const scrollToToday = useCallback(() => {
@@ -147,6 +142,7 @@ export function TimelineApp() {
 
   const handleCompareSelect = (id: string) => {
     setActivePairId(null);
+    setSaveError(null);
     setSelectedIds((current) => {
       if (current.includes(id)) {
         return current.filter((entry) => entry !== id);
@@ -171,7 +167,7 @@ export function TimelineApp() {
       method: compareMethod,
       color: COMPARISON_COLORS[pairs.length % COMPARISON_COLORS.length],
     };
-    persistPairs([...pairs, pair]);
+    if (!persistPairs([...pairs, pair])) return;
     setActivePairId(pair.id);
   };
 
@@ -242,12 +238,15 @@ export function TimelineApp() {
       {compareEnabled ? (
         <ComparisonPanel
           collapsed={panelCollapsed}
-          activeLabel={comparison?.label ?? null}
-          activeDetail={comparison ? formatComparisonDetail(comparison) : null}
+          activeComparison={comparison}
           method={compareMethod}
           pairs={pairs}
           saveDisabled={selectedIds.length !== 2 || !comparison}
-          onMethodChange={setCompareMethod}
+          saveError={saveError}
+          onMethodChange={(next) => {
+            setCompareMethod(next);
+            setSaveError(null);
+          }}
           onSave={handleSaveComparison}
           onRename={(id, name) => {
             persistPairs(pairs.map((pair) => (pair.id === id ? { ...pair, name } : pair)));

@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 import { toDayIndex } from "@/lib/dates/historicalDate";
 import { layoutTimeline } from "@/lib/timeline/layout";
-import { computeAutoFitRange, computeFullHistoryRange } from "@/lib/timeline/range";
+import { resolveTimelineRange } from "@/lib/timeline/range";
 import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } from "@/types/timeline";
 import { TimelineEvent } from "./TimelineEvent";
 
@@ -30,11 +30,7 @@ export function HistoricalTimeline({
   onToggleEvent: (id: string) => void;
   todayMarkerRef?: RefObject<HTMLDivElement | null>;
 }) {
-  const resolvedRangeMode = zoomMode === "custom" ? rangeMode : zoomMode === "full-history" ? "full-history" : "auto-fit";
-  const range =
-    resolvedRangeMode === "full-history"
-      ? computeFullHistoryRange(events, today)
-      : computeAutoFitRange(events);
+  const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
   const baseLayout = layoutTimeline(events, range);
   const layout = {
     pixelsPerDay: baseLayout.pixelsPerDay * scale,

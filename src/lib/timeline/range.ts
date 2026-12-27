@@ -1,5 +1,5 @@
 import { toDayIndex } from "@/lib/dates/historicalDate";
-import type { HistoricalDate, TimelineEvent } from "@/types/timeline";
+import type { HistoricalDate, TimelineEvent, ZoomMode } from "@/types/timeline";
 
 function astronomicalYearFromDayIndex(dayIndex: number): number {
   let lo = -5_000_000;
@@ -64,4 +64,27 @@ export function computeFullHistoryRange(events: TimelineEvent[], today: Historic
     start: fitted.start,
     end: Math.max(fitted.end, toDayIndex(today) + 2 * DAYS_PER_YEAR),
   };
+}
+
+export type TimelineRangeMode = "auto-fit" | "full-history";
+
+export function resolveTimelineRangeMode(
+  zoomMode: ZoomMode,
+  rangeMode: TimelineRangeMode,
+): TimelineRangeMode {
+  if (zoomMode === "custom") return rangeMode;
+  if (zoomMode === "full-history") return "full-history";
+  return "auto-fit";
+}
+
+export function resolveTimelineRange(
+  zoomMode: ZoomMode,
+  rangeMode: TimelineRangeMode,
+  events: TimelineEvent[],
+  today: HistoricalDate,
+): DayRange {
+  const resolvedRangeMode = resolveTimelineRangeMode(zoomMode, rangeMode);
+  return resolvedRangeMode === "full-history"
+    ? computeFullHistoryRange(events, today)
+    : computeAutoFitRange(events);
 }

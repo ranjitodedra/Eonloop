@@ -3,11 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
-import {
-  computeAutoFitRange,
-  computeFullHistoryRange,
-  formatVisibleRangeLabel,
-} from "@/lib/timeline/range";
+import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
 import type { ZoomMode } from "@/types/timeline";
 import { HistoricalTimeline } from "./HistoricalTimeline";
 import { TimelineZoomControls } from "./TimelineZoomControls";
@@ -29,16 +25,7 @@ export function TimelineApp() {
   const didInitialScrollRef = useRef(false);
   const pendingTodayScrollRef = useRef(false);
 
-  const resolvedRangeMode =
-    zoomMode === "custom"
-      ? rangeMode
-      : zoomMode === "full-history"
-        ? "full-history"
-        : "auto-fit";
-  const range =
-    resolvedRangeMode === "full-history"
-      ? computeFullHistoryRange(HISTORICAL_EVENTS, today)
-      : computeAutoFitRange(HISTORICAL_EVENTS);
+  const range = resolveTimelineRange(zoomMode, rangeMode, HISTORICAL_EVENTS, today);
   const rangeLabel = formatVisibleRangeLabel(range, today);
 
   const scrollToToday = useCallback(() => {
@@ -59,10 +46,7 @@ export function TimelineApp() {
 
   const handleToday = () => {
     const todayIndex = toDayIndex(today);
-    const currentRange =
-      resolvedRangeMode === "full-history"
-        ? computeFullHistoryRange(HISTORICAL_EVENTS, today)
-        : computeAutoFitRange(HISTORICAL_EVENTS);
+    const currentRange = resolveTimelineRange(zoomMode, rangeMode, HISTORICAL_EVENTS, today);
     if (todayIndex < currentRange.start || todayIndex > currentRange.end) {
       setZoomMode("full-history");
       setRangeMode("full-history");

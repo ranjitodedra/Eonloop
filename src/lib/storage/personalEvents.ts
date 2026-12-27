@@ -1,3 +1,5 @@
+import { validateHistoricalDate } from "@/lib/dates/parsePersonalEventDate";
+import { toDayIndex } from "@/lib/dates/historicalDate";
 import type { HistoricalDate, TimelineEvent } from "@/types/timeline";
 
 const KEY = "eonloop.personalEvents";
@@ -6,13 +8,11 @@ const IMPORT_ERROR = "Could not import personal events." as const;
 
 function isValidHistoricalDate(value: unknown): value is HistoricalDate {
   if (!value || typeof value !== "object") return false;
-  const date = value as HistoricalDate;
-  if (date.era !== "BCE" && date.era !== "CE") return false;
-  if (typeof date.year !== "number" || date.year === 0 || !Number.isFinite(date.year)) {
-    return false;
-  }
-  if (typeof date.precision !== "string" || !date.precision) return false;
-  return true;
+  return validateHistoricalDate(value as HistoricalDate);
+}
+
+function isOptionalStringArray(value: unknown): boolean {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
 
 export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
@@ -21,8 +21,12 @@ export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
   if (typeof event.id !== "string" || !event.id.trim()) return false;
   if (event.personal !== true) return false;
   if (typeof event.title !== "string" || !event.title.trim()) return false;
+  if (typeof event.description !== "string") return false;
   if (!isValidHistoricalDate(event.start)) return false;
   if (!isValidHistoricalDate(event.end)) return false;
+  if (toDayIndex(event.start) > toDayIndex(event.end, "end")) return false;
+  if (event.people !== undefined && !isOptionalStringArray(event.people)) return false;
+  if (event.sourceUrls !== undefined && !isOptionalStringArray(event.sourceUrls)) return false;
   if (event.relatedEventIds !== undefined) {
     if (!Array.isArray(event.relatedEventIds)) return false;
     if (!event.relatedEventIds.every((id) => typeof id === "string")) return false;

@@ -168,4 +168,40 @@ describe("personalEvents storage", () => {
     const payload = JSON.stringify(sample);
     expect(importPersonalEvents(payload)).toEqual({ ok: true, events: sample });
   });
+
+  it("rejects invalid optional fields and invalid month/day ranges", () => {
+    const base = {
+      id: "x",
+      title: "Ok",
+      personal: true,
+      start: { era: "CE" as const, year: 2000, precision: "year" as const },
+      end: { era: "CE" as const, year: 2000, precision: "year" as const },
+      description: "",
+    };
+    expect(importPersonalEvents(JSON.stringify([{ ...base, people: "Ada" }]))).toEqual(importError);
+    expect(importPersonalEvents(JSON.stringify([{ ...base, sourceUrls: 42 }]))).toEqual(importError);
+    expect(importPersonalEvents(JSON.stringify([{ ...base, description: 99 }]))).toEqual(importError);
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            ...base,
+            start: { era: "CE", year: 2000, month: 2, day: 31, precision: "exact" },
+            end: { era: "CE", year: 2000, month: 2, day: 31, precision: "exact" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+    expect(
+      importPersonalEvents(
+        JSON.stringify([
+          {
+            ...base,
+            start: { era: "CE", year: 2010, precision: "year" },
+            end: { era: "CE", year: 2000, precision: "year" },
+          },
+        ]),
+      ),
+    ).toEqual(importError);
+  });
 });

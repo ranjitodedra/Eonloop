@@ -30,6 +30,13 @@ function daysInCalendarMonth(date: HistoricalDate, month: number): number {
   return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
+export function validateHistoricalDate(date: HistoricalDate): boolean {
+  if (date.era !== "BCE" && date.era !== "CE") return false;
+  if (typeof date.year !== "number" || date.year === 0 || !Number.isFinite(date.year)) return false;
+  if (typeof date.precision !== "string" || !date.precision) return false;
+  return isValidExactDate(date);
+}
+
 function isValidExactDate(date: HistoricalDate): boolean {
   if (date.precision !== "exact" || !date.month || !date.day) return true;
   if (date.month < 1 || date.month > 12) return false;
@@ -131,6 +138,6 @@ export function formatPersonalEventDateInput(start: HistoricalDate, end: Histori
   const left = start.precision === "approximate" ? `c. ${start.year}` : `${start.year}`;
   const right = end.precision === "approximate" ? `c. ${end.year}` : `${end.year}`;
   if (start.era === "BCE" && end.era === "BCE") return `${left} BCE–${right} BCE`;
-  if (start.era === "BCE" && end.era === "CE") return `${left} BCE–${right}`;
+  if (start.era === "BCE" && end.era === "CE") return `${left} BCE–${right} CE`;
   return `${left}–${right}`;
 }

@@ -26,6 +26,9 @@ export function PersonalEventForm({
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrls?.[0] ?? "");
   const [ongoing, setOngoing] = useState(Boolean(initial?.ongoing));
   const [error, setError] = useState<string | null>(null);
+  const initialDateText = initial
+    ? formatPersonalEventDateInput(initial.start, initial.end)
+    : "";
 
   return (
     <form
@@ -36,7 +39,10 @@ export function PersonalEventForm({
           setError("Title and date are required.");
           return;
         }
-        const parsed = parsePersonalEventDate(dateText);
+        const keepStoredDates = Boolean(initial && dateText.trim() === initialDateText);
+        const parsed = keepStoredDates
+          ? { ok: true as const, start: initial!.start, end: initial!.end }
+          : parsePersonalEventDate(dateText);
         if (!parsed.ok) {
           setError("Enter a valid date or date range.");
           return;

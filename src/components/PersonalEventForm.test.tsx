@@ -33,6 +33,27 @@ describe("PersonalEventForm", () => {
     expect(titleInput).toHaveValue("Fresh event");
   });
 
+  it("preserves stored dates when the date text is unchanged on edit", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const editing = {
+      id: "personal-1",
+      title: "Roman era",
+      start: { era: "BCE" as const, year: 50, precision: "approximate" as const },
+      end: { era: "CE" as const, year: 20, precision: "year" as const },
+      description: "",
+      personal: true as const,
+    };
+    render(<PersonalEventForm initial={editing} onSave={onSave} onCancel={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: editing.start,
+        end: editing.end,
+      }),
+    );
+  });
+
   it("requires a title and date", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();

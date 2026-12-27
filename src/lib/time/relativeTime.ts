@@ -49,6 +49,9 @@ export function formatRelativeTime(event: TimelineEvent, today: HistoricalDate):
     if (startFuture && endFuture) {
       return `${futureRangeEndpointLabel(event.start, today, approximate, "start")} · ${futureRangeEndpointLabel(event.end, today, approximate, "end")}`;
     }
+    if (!startFuture && endFuture) {
+      return `Started ${yearsAgoLabel(event.start, today, approximate)} · ${futureRangeEndpointLabel(event.end, today, approximate, "end")}`;
+    }
     return `Started ${yearsAgoLabel(event.start, today, approximate)} · Ended ${yearsAgoLabel(event.end, today, approximate)}`;
   }
   return yearsAgoLabel(event.start, today, approximate);

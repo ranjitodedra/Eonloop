@@ -91,5 +91,15 @@ describe("formatRelativeTime", () => {
         today,
       ),
     ).toBe("Started 4 years ago · Ongoing");
+
+    expect(
+      formatRelativeTime(
+        event({
+          start: { era: "CE", year: 2020, precision: "year" },
+          end: { era: "CE", year: 2030, precision: "year" },
+        }),
+        today,
+      ),
+    ).toBe("Started 6 years ago · Ends in 4 years");
   });
 });

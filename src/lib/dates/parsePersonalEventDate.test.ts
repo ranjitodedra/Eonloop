@@ -50,6 +50,16 @@ describe("parsePersonalEventDate", () => {
     });
   });
 
+  it("round-trips BCE to CE ranges through the input formatter", () => {
+    const stored = {
+      start: { era: "BCE" as const, year: 50, precision: "year" as const },
+      end: { era: "CE" as const, year: 20, precision: "year" as const },
+    };
+    const formatted = formatPersonalEventDateInput(stored.start, stored.end);
+    expect(formatted).toBe("50 BCE–20 CE");
+    expect(parsePersonalEventDate(formatted)).toEqual({ ok: true, ...stored });
+  });
+
   it("round-trips stored BCE ranges through the input formatter", () => {
     const stored = {
       start: { era: "BCE" as const, year: 1200, precision: "year" as const },

@@ -14,6 +14,11 @@ import {
 import { loadComparisons, saveComparisons } from "@/lib/storage/comparisons";
 import { layoutTimeline } from "@/lib/timeline/layout";
 import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
+import {
+  captureZoomScrollAnchor,
+  computeZoomRestoreScrollTop,
+  type ZoomScrollAnchor,
+} from "@/lib/timeline/zoomAnchor";
 import type { Category, CompareMethod, ComparisonPair, HistoricalDate, TimelineEvent, ZoomMode } from "@/types/timeline";
 import { ComparisonMode } from "./ComparisonMode";
 import { ComparisonPanel } from "./ComparisonPanel";
@@ -114,7 +119,7 @@ export function TimelineApp() {
   const pendingEventScrollId = useRef<string | null>(null);
   const pendingYearScrollRef = useRef(false);
   const timelineSectionRef = useRef<HTMLDivElement>(null);
-  const zoomScrollAnchorRef = useRef<{ dayIndex: number; offsetPx: number } | null>(null);
+  const zoomScrollAnchorRef = useRef<ZoomScrollAnchor | null>(null);
 
   const events = useMemo(
     () => [...HISTORICAL_EVENTS, ...personalEvents],
@@ -171,9 +176,7 @@ export function TimelineApp() {
     const section = timelineSectionRef.current;
     if (!section) return;
     const rect = section.getBoundingClientRect();
-    const viewportAnchor = window.innerHeight / 2;
-    const offsetPx = viewportAnchor - rect.top;
-    if (offsetPx < 0 || offsetPx > rect.height) return;
+    const viewportAnchorPx = window.innerHeight / 2;
     const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
     const baseLayout = layoutTimeline(visibleEvents, currentRange, 56, {
       todayDayIndex:
@@ -181,8 +184,14 @@ export function TimelineApp() {
           ? toDayIndex(today)
           : undefined,
     });
-    const dayIndex = currentRange.start + offsetPx / (baseLayout.pixelsPerDay * scale);
-    zoomScrollAnchorRef.current = { dayIndex, offsetPx };
+    zoomScrollAnchorRef.current = captureZoomScrollAnchor({
+      sectionTopInViewport: rect.top,
+      sectionHeight: rect.height,
+      viewportAnchorPx,
+      rangeStart: currentRange.start,
+      pixelsPerDay: baseLayout.pixelsPerDay,
+      scale,
+    });
   }, [rangeMode, scale, today, visibleEvents, zoomMode]);
 
   const personalEventDatesChanged = (before: TimelineEvent, after: TimelineEvent) => {
@@ -294,9 +303,15 @@ export function TimelineApp() {
           ? toDayIndex(today)
           : undefined,
     });
-    const markerY = (anchor.dayIndex - currentRange.start) * baseLayout.pixelsPerDay * scale;
-    const top = section.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + markerY - anchor.offsetPx });
+    const sectionTopInDocument = section.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({
+      top: computeZoomRestoreScrollTop(anchor, {
+        sectionTopInDocument,
+        rangeStart: currentRange.start,
+        pixelsPerDay: baseLayout.pixelsPerDay,
+        scale,
+      }),
+    });
   }, [scale, zoomMode, rangeMode, visibleEvents, today]);
 
   useEffect(() => {
@@ -398,10 +413,10 @@ export function TimelineApp() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6 md:py-8">
+    <main className="mx-auto max-w-3xl scroll-pt-36 px-4 py-4 md:px-6 md:py-8 md:scroll-pt-40">
       <header
         role="banner"
-        className="sticky top-0 z-20 -mx-4 space-y-3 border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6"
+        className="sticky top-0 z-20 -mx-4 max-h-[min(42vh,20rem)] space-y-2 overflow-y-auto border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-2 backdrop-blur md:-mx-6 md:max-h-none md:space-y-3 md:overflow-visible md:px-6 md:py-3"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -480,43 +495,43 @@ export function TimelineApp() {
         </div>
         {importError ? <p className="font-sans text-xs text-[#8a3b32]">{importError}</p> : null}
         {saveError && !compareEnabled ? <p className="font-sans text-xs text-[#8a3b32]">{saveError}</p> : null}
-        {showPersonalForm ? (
-          <PersonalEventForm
-            key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
-            initial={editingPersonal ?? undefined}
-            onSave={handlePersonalSave}
-            onCancel={() => {
-              setPersonalFormOpen(false);
-              setEditingPersonal(null);
-            }}
-          />
-        ) : null}
-        {compareEnabled ? (
-          <ComparisonPanel
-            collapsed={panelCollapsed}
-            activeComparison={comparison}
-            method={compareMethod}
-            pairs={pairs}
-            saveDisabled={selectedIds.length !== 2 || !comparison}
-            saveError={saveError}
-            onMethodChange={(next) => {
-              setCompareMethod(next);
-              setSaveError(null);
-            }}
-            onSave={handleSaveComparison}
-            onRename={(id, name) => {
-              persistPairs(pairs.map((pair) => (pair.id === id ? { ...pair, name } : pair)));
-            }}
-            onDelete={(id) => {
-              persistPairs(pairs.filter((pair) => pair.id !== id));
-              if (activePairId === id) setActivePairId(null);
-            }}
-            onSelectPair={handleSelectPair}
-            onToggle={() => setPanelCollapsed((current) => !current)}
-          />
-        ) : null}
       </header>
-      <div ref={timelineSectionRef}>
+      {showPersonalForm ? (
+        <PersonalEventForm
+          key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
+          initial={editingPersonal ?? undefined}
+          onSave={handlePersonalSave}
+          onCancel={() => {
+            setPersonalFormOpen(false);
+            setEditingPersonal(null);
+          }}
+        />
+      ) : null}
+      {compareEnabled ? (
+        <ComparisonPanel
+          collapsed={panelCollapsed}
+          activeComparison={comparison}
+          method={compareMethod}
+          pairs={pairs}
+          saveDisabled={selectedIds.length !== 2 || !comparison}
+          saveError={saveError}
+          onMethodChange={(next) => {
+            setCompareMethod(next);
+            setSaveError(null);
+          }}
+          onSave={handleSaveComparison}
+          onRename={(id, name) => {
+            persistPairs(pairs.map((pair) => (pair.id === id ? { ...pair, name } : pair)));
+          }}
+          onDelete={(id) => {
+            persistPairs(pairs.filter((pair) => pair.id !== id));
+            if (activePairId === id) setActivePairId(null);
+          }}
+          onSelectPair={handleSelectPair}
+          onToggle={() => setPanelCollapsed((current) => !current)}
+        />
+      ) : null}
+      <div ref={timelineSectionRef} data-timeline-section className="scroll-mt-36 md:scroll-mt-40">
         <HistoricalTimeline
           events={visibleEvents}
           today={today}

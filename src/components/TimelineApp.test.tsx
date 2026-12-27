@@ -112,4 +112,84 @@ describe("TimelineApp zoom navigation", () => {
     render(<TimelineApp />);
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
+
+  it("keeps the viewport place when zooming in", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollTo.mockClear();
+
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    const section = document.querySelector("[data-timeline-section]");
+    expect(section).toBeTruthy();
+    vi.spyOn(section!, "getBoundingClientRect").mockReturnValue({
+      top: 120,
+      height: 900_000,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+      toJSON() {
+        return {};
+      },
+    });
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 10_000 });
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    const scrollArg = scrollTo.mock.calls.at(-1)?.[0] as ScrollToOptions | number | undefined;
+    const restoredTop = typeof scrollArg === "number" ? scrollArg : scrollArg?.top;
+    expect(restoredTop).toBeGreaterThan(9_000);
+    expect(restoredTop).toBeLessThan(11_000);
+    scrollTo.mockRestore();
+  });
+
+  it("restores scale on Reset after zooming in", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByRole("button", { name: "Auto-fit" })).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByRole("button", { name: "Auto-fit" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("adds a personal event from the form", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Add my event" }));
+    await user.type(screen.getByLabelText(/^Title$/i), "Graduation");
+    await user.type(screen.getByLabelText(/^Date or range$/i), "2015");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Graduation")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("eonloop.personalEvents") ?? "[]")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ title: "Graduation" })]),
+    );
+  });
+
+  it("saves a comparison after selecting two events", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    await user.click(screen.getByTestId("event-title-chatgpt"));
+    await user.click(screen.getByTestId("event-title-moon-landing"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(JSON.parse(localStorage.getItem("eonloop.comparisons") ?? "[]")).toHaveLength(1);
+  });
+
+  it("keeps personal form and comparison panel outside the sticky header", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    const header = screen.getByRole("banner");
+    await user.click(screen.getByRole("button", { name: "Add my event" }));
+    expect(screen.getByLabelText(/^Date or range$/i)).toBeInTheDocument();
+    expect(header).not.toContainElement(screen.getByLabelText(/^Date or range$/i));
+  });
 });

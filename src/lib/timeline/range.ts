@@ -1,6 +1,35 @@
 import { toDayIndex } from "@/lib/dates/historicalDate";
 import type { HistoricalDate, TimelineEvent } from "@/types/timeline";
 
+function astronomicalYearFromDayIndex(dayIndex: number): number {
+  let lo = -5_000_000;
+  let hi = 5_000_000;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const date: HistoricalDate =
+      mid <= 0
+        ? { era: "BCE", year: 1 - mid, precision: "year" }
+        : { era: "CE", year: mid, precision: "year" };
+    if (toDayIndex(date) <= dayIndex) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+function formatDayIndexAsYear(dayIndex: number): string {
+  const astro = astronomicalYearFromDayIndex(dayIndex);
+  if (astro <= 0) return `${1 - astro} BCE`;
+  return `${astro}`;
+}
+
+export function formatVisibleRangeLabel(range: DayRange, today: HistoricalDate): string {
+  const startLabel = formatDayIndexAsYear(range.start);
+  const todayIndex = toDayIndex(today);
+  const endLabel =
+    todayIndex >= range.start && todayIndex <= range.end ? "Today" : formatDayIndexAsYear(range.end);
+  return `Visible: ${startLabel} – ${endLabel}`;
+}
+
 export interface DayRange {
   start: number;
   end: number;

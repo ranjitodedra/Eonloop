@@ -22,6 +22,7 @@ function TimelineWithExpansion({
       events={events}
       today={today}
       zoomMode="full-history"
+      rangeMode="full-history"
       expandedId={expandedId}
       selectedIds={[]}
       showGaps={false}
@@ -52,6 +53,7 @@ describe("HistoricalTimeline", () => {
         events={recentEvents}
         today={today}
         zoomMode="full-history"
+        rangeMode="full-history"
         expandedId="moon-landing"
         selectedIds={[]}
         showGaps={false}

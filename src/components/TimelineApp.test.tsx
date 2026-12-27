@@ -62,6 +62,40 @@ describe("TimelineApp zoom navigation", () => {
     expect(screen.getByText("Visible: 1200 BCE – 1975")).toBeInTheDocument();
   });
 
+  it("jumps to an in-range year after the year marker is positioned", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollIntoView.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Auto-fit" }));
+    expect(screen.getByText("Visible: 1200 BCE – 1975")).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Search events, people, or a year"), "1642");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Auto-fit" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears category filters before scrolling to a hidden search match", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    scrollIntoView.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Culture" }));
+    expect(screen.queryByText("Isaac Newton is born")).not.toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Search events, people, or a year"), "Newton");
+    await user.click(screen.getByText("Isaac Newton is born"));
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(screen.getByTestId("event-title-newton-born")).toBeInTheDocument();
+  });
+
   it("Today switches to Full history when today is outside the range", async () => {
     const user = userEvent.setup();
     render(<TimelineApp />);

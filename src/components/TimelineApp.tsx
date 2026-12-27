@@ -117,11 +117,11 @@ export function TimelineApp() {
 
   const comparisonBracket = useMemo(() => {
     if (selectedIds.length !== 2) return null;
-    const topA = markerTopForId(selectedIds[0], events, range, scale, today);
-    const topB = markerTopForId(selectedIds[1], events, range, scale, today);
+    const topA = markerTopForId(selectedIds[0], visibleEvents, range, scale, today);
+    const topB = markerTopForId(selectedIds[1], visibleEvents, range, scale, today);
     if (topA === null || topB === null) return null;
     return { topA, topB, color: bracketColor };
-  }, [selectedIds, events, range, scale, today, bracketColor]);
+  }, [selectedIds, visibleEvents, range, scale, today, bracketColor]);
 
   const persistPersonalEvents = useCallback((next: TimelineEvent[]) => {
     const result = savePersonalEvents(next);
@@ -256,6 +256,12 @@ export function TimelineApp() {
 
   const handleSelectSearchEvent = (id: string) => {
     setExpandedId(id);
+    const isVisible = visibleEvents.some((event) => event.id === id);
+    if (!isVisible) {
+      setCategories([]);
+      pendingEventScrollId.current = id;
+      return;
+    }
     const marker = eventMarkerRefs.current.get(id);
     if (marker) scrollToMarker(marker);
     else pendingEventScrollId.current = id;
@@ -268,10 +274,8 @@ export function TimelineApp() {
     if (dayIndex < currentRange.start || dayIndex > currentRange.end) {
       setZoomMode("full-history");
       setRangeMode("full-history");
-      pendingYearScrollRef.current = true;
-      return;
     }
-    scrollToMarker(yearScrollMarkerRef.current);
+    pendingYearScrollRef.current = true;
   };
 
   const handleToday = () => {

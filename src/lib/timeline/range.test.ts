@@ -17,6 +17,16 @@ describe("timeline ranges", () => {
     expect(range.end).toBeLessThan(toDayIndex({ era: "CE", year: 1985, precision: "year" }));
   });
 
+  it("centers a single visible event in at least a 20-year window", () => {
+    const culture = HISTORICAL_EVENTS.find((event) => event.id === "olympic-games")!;
+    const range = computeAutoFitRange([culture]);
+    const eventIndex = toDayIndex(culture.start);
+    const spanYears = (range.end - range.start) / 365.2425;
+    expect(spanYears).toBeGreaterThanOrEqual(20);
+    expect(range.start).toBeLessThan(eventIndex);
+    expect(range.end).toBeGreaterThan(eventIndex);
+  });
+
   it("full history spans the oldest event through Today", () => {
     const range = computeFullHistoryRange(HISTORICAL_EVENTS, today);
     expect(range.start).toBeLessThan(toDayIndex(HISTORICAL_EVENTS[0].start));

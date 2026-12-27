@@ -27,6 +27,8 @@ export function HistoricalTimeline({
   yearScrollTarget = null,
   yearScrollMarkerRef,
   registerEventMarker,
+  onEditPersonalEvent,
+  onDeletePersonalEvent,
 }: {
   events: TimelineEventType[];
   today: HistoricalDate;
@@ -45,17 +47,22 @@ export function HistoricalTimeline({
   yearScrollTarget?: HistoricalDate | null;
   yearScrollMarkerRef?: RefObject<HTMLDivElement | null>;
   registerEventMarker?: (id: string, element: HTMLElement | null) => void;
+  onEditPersonalEvent?: (id: string) => void;
+  onDeletePersonalEvent?: (id: string) => void;
 }) {
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
-  const baseLayout = layoutTimeline(events, range);
+  const todayIndex = toDayIndex(today);
+  const showToday = todayIndex >= range.start && todayIndex <= range.end;
+  const baseLayout = layoutTimeline(events, range, 56, {
+    todayDayIndex: showToday ? todayIndex : undefined,
+    expandedId: compareMode ? null : expandedId,
+  });
   const layout = {
     pixelsPerDay: baseLayout.pixelsPerDay * scale,
     height: baseLayout.height * scale,
     items: baseLayout.items.map((item) => ({ ...item, top: item.top * scale })),
   };
-  const todayIndex = toDayIndex(today);
-  const showToday = todayIndex >= range.start && todayIndex <= range.end;
-  const todayTop = (todayIndex - range.start) * layout.pixelsPerDay;
+  const todayTop = baseLayout.todayTop === null ? null : baseLayout.todayTop * scale;
   const yearScrollTop =
     yearScrollTarget === null ? null : (toDayIndex(yearScrollTarget) - range.start) * layout.pixelsPerDay;
   const titles = new Map(events.map((event) => [event.id, event.title]));
@@ -123,6 +130,16 @@ export function HistoricalTimeline({
             relatedTitles={(event.relatedEventIds ?? []).map((id) => titles.get(id) ?? id)}
             onToggle={() => onToggleEvent(event.id)}
             markerRef={registerEventMarker ? (element) => registerEventMarker(event.id, element) : undefined}
+            onEditPersonal={
+              event.personal && onEditPersonalEvent
+                ? () => onEditPersonalEvent(event.id)
+                : undefined
+            }
+            onDeletePersonal={
+              event.personal && onDeletePersonalEvent
+                ? () => onDeletePersonalEvent(event.id)
+                : undefined
+            }
           />
         );
       })}
@@ -158,7 +175,7 @@ export function HistoricalTimeline({
           aria-hidden
         />
       ) : null}
-      {showToday ? (
+      {showToday && todayTop !== null ? (
         <div
           ref={todayMarkerRef}
           data-testid="today-marker"

@@ -64,6 +64,26 @@ describe("formatRelativeTime", () => {
     expect(
       formatRelativeTime(
         event({
+          start: { era: "CE", year: 2027, precision: "year" },
+          end: { era: "CE", year: 2027, precision: "year" },
+        }),
+        today,
+      ),
+    ).toBe("In 1 year");
+
+    expect(
+      formatRelativeTime(
+        event({
+          start: { era: "CE", year: 2030, precision: "year" },
+          end: { era: "CE", year: 2035, precision: "year" },
+        }),
+        today,
+      ),
+    ).toBe("Starts in 4 years · Ends in 9 years");
+
+    expect(
+      formatRelativeTime(
+        event({
           start: { era: "CE", year: 2022, precision: "year" },
           end: { era: "CE", year: 2022, precision: "year" },
           ongoing: true,

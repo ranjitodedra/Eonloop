@@ -1,9 +1,38 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PersonalEventForm } from "./PersonalEventForm";
 
 describe("PersonalEventForm", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("starts blank when adding while an edit form is mounted", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const editing = {
+      id: "personal-1",
+      title: "Existing",
+      start: { era: "CE" as const, year: 2000, precision: "year" as const },
+      end: { era: "CE" as const, year: 2000, precision: "year" as const },
+      description: "",
+      personal: true as const,
+    };
+    const { rerender } = render(
+      <PersonalEventForm key="edit-personal-1" initial={editing} onSave={onSave} onCancel={() => undefined} />,
+    );
+    expect(screen.getByDisplayValue("Existing")).toBeInTheDocument();
+
+    rerender(
+      <PersonalEventForm key="new-personal-event" onSave={onSave} onCancel={() => undefined} />,
+    );
+    expect(screen.queryByDisplayValue("Existing")).not.toBeInTheDocument();
+    const titleInput = screen.getByLabelText(/^Title$/i);
+    await user.type(titleInput, "Fresh event");
+    expect(titleInput).toHaveValue("Fresh event");
+  });
+
   it("requires a title and date", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();

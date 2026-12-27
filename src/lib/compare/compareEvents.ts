@@ -68,7 +68,6 @@ export function compareEvents(
     };
   }
   const diff = exactDifference(dateA, dateB);
-  const labelYears = wholeYearsBetween(dateA, dateB);
   return {
     ...diff,
     method,
@@ -77,7 +76,7 @@ export function compareEvents(
     eventBTitle,
     eventAComparedDate,
     eventBComparedDate,
-    label: `${labelYears} years apart (${method}).`,
+    label: `${diff.years} years apart (${method}).`,
   };
 }
 

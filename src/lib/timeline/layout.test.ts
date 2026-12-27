@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toDayIndex } from "@/lib/dates/historicalDate";
+import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
 import { layoutTimeline } from "./layout";
 
 const range = {
@@ -54,6 +54,53 @@ describe("layoutTimeline", () => {
     const layout = layoutTimeline(sameDay, range, minGapPx);
     const gap = layout.items[1].top - layout.items[0].top;
     expect(gap).toBeGreaterThanOrEqual(minGapPx);
+  });
+
+  it("keeps Today separated from the nearest event when stacked", () => {
+    const minGapPx = 48;
+    const today = todayDate(new Date("2026-12-26T12:00:00Z"));
+    const todayIndex = toDayIndex(today);
+    const nearToday = [
+      {
+        id: "recent",
+        title: "Recent",
+        start: { era: "CE" as const, year: 2026, month: 12, day: 20, precision: "exact" as const },
+        end: { era: "CE" as const, year: 2026, month: 12, day: 20, precision: "exact" as const },
+        description: "",
+      },
+    ];
+    const tightRange = { start: todayIndex - 30, end: todayIndex + 30 };
+    const layout = layoutTimeline(nearToday, tightRange, minGapPx, {
+      todayDayIndex: todayIndex,
+    });
+    expect(layout.todayTop).not.toBeNull();
+    expect(layout.todayTop! - layout.items[0].top).toBeGreaterThanOrEqual(minGapPx);
+  });
+
+  it("does not explode height for same-year or same-day events", () => {
+    const sameYear = [
+      {
+        id: "y1",
+        title: "Y1",
+        start: { era: "CE" as const, year: 1998, precision: "year" as const },
+        end: { era: "CE" as const, year: 1998, precision: "year" as const },
+        description: "",
+      },
+      {
+        id: "y2",
+        title: "Y2",
+        start: { era: "CE" as const, year: 1998, precision: "year" as const },
+        end: { era: "CE" as const, year: 1998, precision: "year" as const },
+        description: "",
+      },
+    ];
+    const wideRange = {
+      start: toDayIndex({ era: "CE", year: 1900, precision: "year" }),
+      end: toDayIndex({ era: "CE", year: 2020, precision: "year" }),
+    };
+    const layout = layoutTimeline(sameYear, wideRange, 48);
+    expect(layout.height).toBeLessThan(10_000);
+    expect(layout.items[1].top - layout.items[0].top).toBeGreaterThanOrEqual(48);
   });
 
   it("grows the scale when events would otherwise overlap", () => {

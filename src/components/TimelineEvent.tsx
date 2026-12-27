@@ -13,6 +13,8 @@ export function TimelineEvent({
   relatedTitles,
   onToggle,
   markerRef,
+  onEditPersonal,
+  onDeletePersonal,
 }: {
   event: TimelineEventType;
   today: HistoricalDate;
@@ -22,6 +24,8 @@ export function TimelineEvent({
   relatedTitles: string[];
   onToggle: () => void;
   markerRef?: (element: HTMLElement | null) => void;
+  onEditPersonal?: () => void;
+  onDeletePersonal?: () => void;
 }) {
   const sameCalendarDay =
     event.start.year === event.end.year &&
@@ -70,7 +74,29 @@ export function TimelineEvent({
           ) : null}
         </button>
         <RelativeTimeLabel text={formatRelativeTime(event, today)} />
-        {expanded ? <EventDetails event={event} relatedTitles={relatedTitles} /> : null}
+        {expanded ? (
+          <>
+            <EventDetails event={event} relatedTitles={relatedTitles} />
+            {event.personal && onEditPersonal && onDeletePersonal ? (
+              <div className="mt-3 flex gap-2 font-sans text-sm">
+                <button
+                  type="button"
+                  className="border border-[#d8d4ce] px-3 py-1"
+                  onClick={onEditPersonal}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="border border-[#d8d4ce] px-3 py-1"
+                  onClick={onDeletePersonal}
+                >
+                  Delete
+                </button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </article>
   );

@@ -41,6 +41,15 @@ function padDays(spanDays: number): number {
   return Math.max(2 * DAYS_PER_YEAR, spanDays * 0.08);
 }
 
+function isPointLikeEvent(event: TimelineEvent): boolean {
+  return (
+    event.start.era === event.end.era &&
+    event.start.year === event.end.year &&
+    event.start.month === event.end.month &&
+    event.start.day === event.end.day
+  );
+}
+
 export function computeAutoFitRange(events: TimelineEvent[]): DayRange {
   if (events.length === 0) {
     const today = toDayIndex({ era: "CE", year: 2026, precision: "year" });
@@ -50,9 +59,10 @@ export function computeAutoFitRange(events: TimelineEvent[]): DayRange {
   const ends = events.map((event) => toDayIndex(event.end, "end"));
   let start = Math.min(...starts);
   let end = Math.max(...ends);
-  if (events.length === 1 && start === end) {
-    start -= 10 * DAYS_PER_YEAR;
-    end += 10 * DAYS_PER_YEAR;
+  if (events.length === 1 && isPointLikeEvent(events[0])) {
+    const center = toDayIndex(events[0].start);
+    start = center - 10 * DAYS_PER_YEAR;
+    end = center + 10 * DAYS_PER_YEAR;
   }
   const padding = padDays(Math.max(end - start, 1));
   return { start: start - padding, end: end + padding };

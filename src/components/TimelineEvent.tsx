@@ -53,7 +53,12 @@ export function TimelineEvent({
         />
       </div>
       <div>
-        <button type="button" onClick={onToggle} className="text-left text-[17px] leading-snug">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={selected}
+          className="text-left text-[17px] leading-snug"
+        >
           <span data-testid={`event-title-${event.id}`}>{event.title}</span>
           {event.personal ? (
             <span className="ml-2 font-sans text-[11px] tracking-wide text-[#8a7358]">YOURS</span>

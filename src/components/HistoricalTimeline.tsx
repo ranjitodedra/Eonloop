@@ -7,6 +7,8 @@ import { resolveTimelineRange } from "@/lib/timeline/range";
 import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } from "@/types/timeline";
 import { TimelineEvent } from "./TimelineEvent";
 
+const MARKER_CENTER_OFFSET = 9;
+
 export function HistoricalTimeline({
   events,
   today,
@@ -18,6 +20,10 @@ export function HistoricalTimeline({
   showGaps,
   onToggleEvent,
   todayMarkerRef,
+  compareMode = false,
+  onSelectToday,
+  todaySelected = false,
+  comparisonBracket = null,
 }: {
   events: TimelineEventType[];
   today: HistoricalDate;
@@ -29,6 +35,10 @@ export function HistoricalTimeline({
   showGaps: boolean;
   onToggleEvent: (id: string) => void;
   todayMarkerRef?: RefObject<HTMLDivElement | null>;
+  compareMode?: boolean;
+  onSelectToday?: () => void;
+  todaySelected?: boolean;
+  comparisonBracket?: { topA: number; topB: number; color: string } | null;
 }) {
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
   const baseLayout = layoutTimeline(events, range);
@@ -42,12 +52,55 @@ export function HistoricalTimeline({
   const todayTop = (todayIndex - range.start) * layout.pixelsPerDay;
   const titles = new Map(events.map((event) => [event.id, event.title]));
 
+  const bracketTop =
+    comparisonBracket === null
+      ? null
+      : Math.min(comparisonBracket.topA, comparisonBracket.topB) + MARKER_CENTER_OFFSET;
+  const bracketHeight =
+    comparisonBracket === null
+      ? null
+      : Math.abs(comparisonBracket.topB - comparisonBracket.topA);
+
   return (
     <div className="relative mt-10" style={{ height: layout.height + 80 }}>
       <div
         data-testid="timeline-line"
         className="absolute bottom-0 top-0 w-px bg-[#d4d0ca] left-[calc(5.5rem+0.75rem+0.625rem)] md:left-[calc(7.5rem+0.75rem+0.625rem)]"
       />
+      {comparisonBracket && bracketHeight !== null && bracketTop !== null && bracketHeight > 0 ? (
+        <div
+          className="pointer-events-none absolute left-0 right-0 grid grid-cols-[5.5rem_1.25rem_1fr] gap-x-3 md:grid-cols-[7.5rem_1.25rem_1fr]"
+          aria-hidden
+        >
+          <div />
+          <div className="relative flex justify-center">
+            <span
+              data-testid="comparison-bracket"
+              className="absolute"
+              style={{
+                top: bracketTop,
+                height: bracketHeight,
+                width: "1.5px",
+                backgroundColor: comparisonBracket.color,
+              }}
+            />
+            <span
+              className="absolute h-px w-2"
+              style={{
+                top: bracketTop,
+                backgroundColor: comparisonBracket.color,
+              }}
+            />
+            <span
+              className="absolute h-px w-2"
+              style={{
+                top: bracketTop + bracketHeight,
+                backgroundColor: comparisonBracket.color,
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
       {layout.items.map((item) => {
         const event = events.find((entry) => entry.id === item.id);
         if (!event) return null;
@@ -57,7 +110,7 @@ export function HistoricalTimeline({
             event={event}
             today={today}
             top={item.top}
-            expanded={expandedId === event.id}
+            expanded={!compareMode && expandedId === event.id}
             selected={selectedIds.includes(event.id)}
             relatedTitles={(event.relatedEventIds ?? []).map((id) => titles.get(id) ?? id)}
             onToggle={() => onToggleEvent(event.id)}
@@ -73,9 +126,29 @@ export function HistoricalTimeline({
         >
           <div className="pt-0.5 text-right font-sans text-xs text-[#5c5854]">Today</div>
           <div className="flex justify-center">
-            <span className="mt-1 h-2.5 w-2.5 rounded-full border border-[#8a8680] bg-[#faf9f7]" />
+            {compareMode ? (
+              <button
+                type="button"
+                aria-label="Today"
+                onClick={onSelectToday}
+                className="relative z-10 mt-1 flex h-2.5 w-2.5 items-center justify-center rounded-full border bg-[#faf9f7]"
+                style={
+                  todaySelected
+                    ? { borderColor: "#1c1c1c", backgroundColor: "#1c1c1c" }
+                    : { borderColor: "#8a8680" }
+                }
+              />
+            ) : (
+              <span className="mt-1 h-2.5 w-2.5 rounded-full border border-[#8a8680] bg-[#faf9f7]" />
+            )}
           </div>
-          <p className="font-sans text-sm text-[#8a8680]">Present</p>
+          {compareMode ? (
+            <button type="button" onClick={onSelectToday} className="text-left font-sans text-sm text-[#8a8680]">
+              Present
+            </button>
+          ) : (
+            <p className="font-sans text-sm text-[#8a8680]">Present</p>
+          )}
         </div>
       ) : null}
       {showGaps ? null : null}

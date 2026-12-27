@@ -39,6 +39,23 @@ describe("layoutTimeline", () => {
     expect(gapBC / gapAB).toBeCloseTo(2, 3);
   });
 
+  it("separates events that share the same start day", () => {
+    const sameDay = [
+      events[0],
+      {
+        id: "a2",
+        title: "A2",
+        start: events[0].start,
+        end: events[0].end,
+        description: "",
+      },
+    ];
+    const minGapPx = 48;
+    const layout = layoutTimeline(sameDay, range, minGapPx);
+    const gap = layout.items[1].top - layout.items[0].top;
+    expect(gap).toBeGreaterThanOrEqual(minGapPx);
+  });
+
   it("grows the scale when events would otherwise overlap", () => {
     const close = [
       events[0],

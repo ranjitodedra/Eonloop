@@ -19,7 +19,10 @@ export function layoutTimeline(
   minGapPx = 56,
 ): TimelineLayout {
   const span = Math.max(range.end - range.start, 1);
-  const sorted = [...events].sort((a, b) => toDayIndex(a.start) - toDayIndex(b.start));
+  const sorted = [...events].sort((a, b) => {
+    const dayDelta = toDayIndex(a.start) - toDayIndex(b.start);
+    return dayDelta !== 0 ? dayDelta : a.id.localeCompare(b.id);
+  });
   let pixelsPerDay = 720 / span;
 
   for (let i = 1; i < sorted.length; i += 1) {
@@ -32,9 +35,20 @@ export function layoutTimeline(
     top: (toDayIndex(event.start) - range.start) * pixelsPerDay,
   }));
 
+  for (let i = 1; i < items.length; i += 1) {
+    const minTop = items[i - 1].top + minGapPx;
+    if (items[i].top < minTop) {
+      items[i].top = minTop;
+    }
+  }
+
+  const baseHeight = span * pixelsPerDay;
+  const stackedHeight =
+    items.length > 0 ? items[items.length - 1].top + minGapPx : baseHeight;
+
   return {
     pixelsPerDay,
-    height: span * pixelsPerDay,
+    height: Math.max(baseHeight, stackedHeight),
     items,
   };
 }

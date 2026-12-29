@@ -46,6 +46,51 @@ describe("TimelineApp zoom navigation", () => {
     return section ? parseFloat(section.getAttribute("data-timeline-scale") ?? "1") : 1;
   }
 
+  it("keeps Today below a tall sticky header on first load", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(target: Element) {
+          target.getBoundingClientRect = () =>
+            ({
+              height: 399,
+              width: 375,
+              top: 0,
+              left: 0,
+              bottom: 399,
+              right: 375,
+              x: 0,
+              y: 0,
+              toJSON: () => ({}),
+            }) as DOMRect;
+          this.callback([{ target, contentRect: { height: 399 } as DOMRectReadOnly } as ResizeObserverEntry], this);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 667 });
+
+    render(<TimelineApp />);
+    await waitFor(() =>
+      expect(
+        scrollIntoViewCalls.some(
+          (call) =>
+            call.target.getAttribute("data-testid") === "today-marker" &&
+            call.options?.block === "start" &&
+            (call.target as HTMLElement).style.scrollMarginTop === "407px",
+        ),
+      ).toBe(true),
+    );
+
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
+  });
+
   it("does not nest-scroll the mobile sticky header", async () => {
     render(<TimelineApp />);
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());

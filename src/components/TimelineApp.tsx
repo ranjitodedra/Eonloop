@@ -31,10 +31,16 @@ import { TimelineZoomControls } from "./TimelineZoomControls";
 
 const COMPARISON_COLORS = ["#8a7358", "#6d7c6b", "#6b7280"];
 
-function scrollToMarker(marker: HTMLElement | null) {
+function headerClearancePx(headerOffsetPx: number): number {
+  return (headerOffsetPx > 0 ? headerOffsetPx : 144) + 8;
+}
+
+function scrollToMarker(marker: HTMLElement | null, headerOffsetPx = 0) {
   if (!marker || typeof marker.scrollIntoView !== "function") return;
   requestAnimationFrame(() => {
-    marker.scrollIntoView({ block: "center" });
+    marker.style.scrollMarginTop = `${headerClearancePx(headerOffsetPx)}px`;
+    const preferStart = headerOffsetPx > window.innerHeight / 2 - 48;
+    marker.scrollIntoView({ block: preferStart ? "start" : "center" });
   });
 }
 
@@ -45,8 +51,8 @@ function scrollIntoViewBelowHeader(region: HTMLElement | null) {
   });
 }
 
-function scrollToTodayMarker(marker: HTMLDivElement | null) {
-  scrollToMarker(marker);
+function scrollToTodayMarker(marker: HTMLDivElement | null, headerOffsetPx = 0) {
+  scrollToMarker(marker, headerOffsetPx);
 }
 
 function resolveTimelineEvent(
@@ -124,6 +130,7 @@ export function TimelineApp() {
   const importInputRef = useRef<HTMLInputElement>(null);
   const eventMarkerRefs = useRef(new Map<string, HTMLElement>());
   const didInitialScrollRef = useRef(false);
+  const initialScrollHeaderOffsetRef = useRef(0);
   const pendingTodayScrollRef = useRef(false);
   const pendingEventScrollId = useRef<string | null>(null);
   const pendingYearScrollRef = useRef(false);
@@ -284,18 +291,20 @@ export function TimelineApp() {
   }, []);
 
   const scrollToToday = useCallback(() => {
-    scrollToTodayMarker(todayMarkerRef.current);
-  }, []);
+    scrollToTodayMarker(todayMarkerRef.current, stickyHeaderOffsetPx);
+  }, [stickyHeaderOffsetPx]);
 
   useEffect(() => {
     if (!storageReady) return;
-    if (didInitialScrollRef.current) return;
+    if (didInitialScrollRef.current && initialScrollHeaderOffsetRef.current > 0) return;
     let cancelled = false;
     let attempts = 0;
     const tryScroll = () => {
-      if (cancelled || didInitialScrollRef.current) return;
+      if (cancelled) return;
+      if (didInitialScrollRef.current && initialScrollHeaderOffsetRef.current > 0) return;
       if (todayMarkerRef.current) {
         didInitialScrollRef.current = true;
+        initialScrollHeaderOffsetRef.current = stickyHeaderOffsetPx;
         scrollToToday();
         return;
       }
@@ -306,7 +315,7 @@ export function TimelineApp() {
     return () => {
       cancelled = true;
     };
-  }, [storageReady, visibleEvents, scrollToToday]);
+  }, [storageReady, visibleEvents, scrollToToday, stickyHeaderOffsetPx]);
 
   useEffect(() => {
     if (!showPersonalForm) return;
@@ -357,15 +366,15 @@ export function TimelineApp() {
     if (pendingEventScrollId.current) {
       const marker = eventMarkerRefs.current.get(pendingEventScrollId.current);
       if (marker) {
-        scrollToMarker(marker);
+        scrollToMarker(marker, stickyHeaderOffsetPx);
         pendingEventScrollId.current = null;
       }
     }
     if (pendingYearScrollRef.current) {
       pendingYearScrollRef.current = false;
-      scrollToMarker(yearScrollMarkerRef.current);
+      scrollToMarker(yearScrollMarkerRef.current, stickyHeaderOffsetPx);
     }
-  }, [zoomMode, rangeMode, scale, visibleEvents, yearScrollTarget]);
+  }, [zoomMode, rangeMode, scale, visibleEvents, yearScrollTarget, stickyHeaderOffsetPx]);
 
   const handleSelectSearchEvent = (id: string) => {
     setExpandedId(id);
@@ -377,7 +386,7 @@ export function TimelineApp() {
       return;
     }
     const marker = eventMarkerRefs.current.get(id);
-    if (marker) scrollToMarker(marker);
+    if (marker) scrollToMarker(marker, stickyHeaderOffsetPx);
     else pendingEventScrollId.current = id;
   };
 

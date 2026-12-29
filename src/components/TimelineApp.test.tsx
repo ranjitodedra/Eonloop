@@ -235,6 +235,52 @@ describe("TimelineApp zoom navigation", () => {
     });
   });
 
+  it("uses measured sticky header height as scroll-margin on personal form and comparison panel", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe(target: Element) {
+          target.getBoundingClientRect = () =>
+            ({
+              height: 280,
+              width: 100,
+              top: 0,
+              left: 0,
+              bottom: 280,
+              right: 100,
+              x: 0,
+              y: 0,
+              toJSON: () => ({}),
+            }) as DOMRect;
+          this.callback([{ target, contentRect: { height: 280 } as DOMRectReadOnly } as ResizeObserverEntry], this);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("button", { name: "Add my event" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("personal-event-form-region")).toHaveStyle({ scrollMarginTop: "280px" });
+    });
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("comparison-panel-region")).toHaveStyle({ scrollMarginTop: "280px" });
+    });
+
+    vi.unstubAllGlobals();
+  });
+
   it("scrolls the comparison panel into view when Compare is turned on", async () => {
     const user = userEvent.setup();
     render(<TimelineApp />);

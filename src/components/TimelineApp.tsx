@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { compareEvents, todayAsEvent } from "@/lib/compare/compareEvents";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
@@ -26,6 +26,7 @@ import { DateNavigator } from "./DateNavigator";
 import { HistoricalTimeline } from "./HistoricalTimeline";
 import { PersonalEventForm } from "./PersonalEventForm";
 import { TimelineFilters } from "./TimelineFilters";
+import { useStickyHeaderOffset } from "@/hooks/useStickyHeaderOffset";
 import { TimelineZoomControls } from "./TimelineZoomControls";
 
 const COMPARISON_COLORS = ["#8a7358", "#6d7c6b", "#6b7280"];
@@ -126,6 +127,8 @@ export function TimelineApp() {
   const pendingEventScrollId = useRef<string | null>(null);
   const pendingYearScrollRef = useRef(false);
   const timelineSectionRef = useRef<HTMLDivElement>(null);
+  const stickyHeaderRef = useRef<HTMLElement>(null);
+  const stickyHeaderOffsetPx = useStickyHeaderOffset(stickyHeaderRef);
   const personalFormRegionRef = useRef<HTMLDivElement>(null);
   const comparisonPanelRegionRef = useRef<HTMLDivElement>(null);
   const zoomScrollAnchorRef = useRef<ZoomScrollAnchor | null>(null);
@@ -291,12 +294,12 @@ export function TimelineApp() {
   useEffect(() => {
     if (!showPersonalForm) return;
     scrollIntoViewBelowHeader(personalFormRegionRef.current);
-  }, [showPersonalForm, editingPersonal?.id]);
+  }, [showPersonalForm, editingPersonal?.id, stickyHeaderOffsetPx]);
 
   useEffect(() => {
     if (!compareEnabled) return;
     scrollIntoViewBelowHeader(comparisonPanelRegionRef.current);
-  }, [compareEnabled]);
+  }, [compareEnabled, stickyHeaderOffsetPx]);
 
   useEffect(() => {
     if (!pendingTodayScrollRef.current) return;
@@ -431,9 +434,27 @@ export function TimelineApp() {
     setActivePairId(pair.id);
   };
 
+  const stickyScrollMarginClass =
+    stickyHeaderOffsetPx > 0 ? undefined : "scroll-mt-36 md:scroll-mt-40";
+  const stickyScrollMarginStyle =
+    stickyHeaderOffsetPx > 0 ? { scrollMarginTop: `${stickyHeaderOffsetPx}px` } : undefined;
+  const mainScrollPaddingClass =
+    stickyHeaderOffsetPx > 0 ? undefined : "scroll-pt-36 md:scroll-pt-40";
+  const mainScrollPaddingStyle =
+    stickyHeaderOffsetPx > 0
+      ? ({
+          scrollPaddingTop: `${stickyHeaderOffsetPx}px`,
+          ["--sticky-header-offset" as string]: `${stickyHeaderOffsetPx}px`,
+        } as CSSProperties)
+      : undefined;
+
   return (
-    <main className="mx-auto max-w-3xl scroll-pt-36 px-4 py-4 md:px-6 md:py-8 md:scroll-pt-40">
+    <main
+      className={`mx-auto max-w-3xl px-4 py-4 md:px-6 md:py-8 ${mainScrollPaddingClass ?? ""}`}
+      style={mainScrollPaddingStyle}
+    >
       <header
+        ref={stickyHeaderRef}
         role="banner"
         className="sticky top-0 z-20 -mx-4 max-h-[min(42vh,20rem)] space-y-2 overflow-y-auto border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-2 backdrop-blur md:-mx-6 md:max-h-none md:space-y-3 md:overflow-visible md:px-6 md:py-3"
       >
@@ -519,7 +540,8 @@ export function TimelineApp() {
         <div
           ref={personalFormRegionRef}
           data-testid="personal-event-form-region"
-          className="scroll-mt-36 md:scroll-mt-40"
+          className={stickyScrollMarginClass}
+          style={stickyScrollMarginStyle}
         >
           <PersonalEventForm
             key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
@@ -536,7 +558,8 @@ export function TimelineApp() {
         <div
           ref={comparisonPanelRegionRef}
           data-testid="comparison-panel-region"
-          className="scroll-mt-36 md:scroll-mt-40"
+          className={stickyScrollMarginClass}
+          style={stickyScrollMarginStyle}
         >
         <ComparisonPanel
           collapsed={panelCollapsed}
@@ -562,7 +585,12 @@ export function TimelineApp() {
         />
         </div>
       ) : null}
-      <div ref={timelineSectionRef} data-timeline-section className="scroll-mt-36 md:scroll-mt-40">
+      <div
+        ref={timelineSectionRef}
+        data-timeline-section
+        className={stickyScrollMarginClass}
+        style={stickyScrollMarginStyle}
+      >
         <HistoricalTimeline
           events={visibleEvents}
           today={today}

@@ -127,6 +127,21 @@ describe("layoutTimeline", () => {
     expect(personalTop - chatgptTop).toBeGreaterThanOrEqual(minGapPx);
   });
 
+  it("pushes later markers down by expandedExtraPx when an event is expanded", () => {
+    const minGapPx = 56;
+    const withoutExtra = layoutTimeline(events, range, minGapPx, {
+      expandedId: "b",
+      expandedExtraPx: 0,
+    });
+    const withExtra = layoutTimeline(events, range, minGapPx, {
+      expandedId: "b",
+      expandedExtraPx: 240,
+    });
+    const gapWithout = withoutExtra.items[2].top - withoutExtra.items[1].top;
+    const gapWith = withExtra.items[2].top - withExtra.items[1].top;
+    expect(gapWith - gapWithout).toBeGreaterThanOrEqual(200);
+  });
+
   it("grows the scale when events would otherwise overlap", () => {
     const close = [
       events[0],

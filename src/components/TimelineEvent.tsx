@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { formatHistoricalDate, formatHistoricalRange } from "@/lib/dates/historicalDate";
 import { formatRelativeTime } from "@/lib/time/relativeTime";
 import type { HistoricalDate, TimelineEvent as TimelineEventType } from "@/types/timeline";
@@ -15,6 +16,7 @@ export function TimelineEvent({
   markerRef,
   onEditPersonal,
   onDeletePersonal,
+  expandedDetailsRef,
 }: {
   event: TimelineEventType;
   today: HistoricalDate;
@@ -26,6 +28,7 @@ export function TimelineEvent({
   markerRef?: (element: HTMLElement | null) => void;
   onEditPersonal?: () => void;
   onDeletePersonal?: () => void;
+  expandedDetailsRef?: RefObject<HTMLDivElement | null>;
 }) {
   const sameCalendarDay =
     event.start.year === event.end.year &&
@@ -75,7 +78,7 @@ export function TimelineEvent({
         </button>
         <RelativeTimeLabel text={formatRelativeTime(event, today)} />
         {expanded ? (
-          <>
+          <div ref={expandedDetailsRef}>
             <EventDetails event={event} relatedTitles={relatedTitles} />
             {event.personal && onEditPersonal && onDeletePersonal ? (
               <div className="mt-3 flex gap-2 font-sans text-sm">
@@ -95,7 +98,7 @@ export function TimelineEvent({
                 </button>
               </div>
             ) : null}
-          </>
+          </div>
         ) : null}
       </div>
     </article>

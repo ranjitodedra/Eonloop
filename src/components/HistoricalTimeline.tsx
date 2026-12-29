@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { toDayIndex, wholeYearsBetween } from "@/lib/dates/historicalDate";
 import { layoutTimeline } from "@/lib/timeline/layout";
 import { resolveTimelineRange } from "@/lib/timeline/range";
@@ -50,12 +50,27 @@ export function HistoricalTimeline({
   onEditPersonalEvent?: (id: string) => void;
   onDeletePersonalEvent?: (id: string) => void;
 }) {
+  const expandedDetailsRef = useRef<HTMLDivElement>(null);
+  const [measuredExpandedExtraPx, setMeasuredExpandedExtraPx] = useState<number | null>(null);
+  const layoutExpandedId = compareMode ? null : expandedId;
+
+  useLayoutEffect(() => {
+    if (!layoutExpandedId) {
+      setMeasuredExpandedExtraPx(null);
+      return;
+    }
+    const node = expandedDetailsRef.current;
+    if (!node) return;
+    setMeasuredExpandedExtraPx(Math.ceil(node.getBoundingClientRect().height));
+  }, [layoutExpandedId, events, scale]);
+
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
   const todayIndex = toDayIndex(today);
   const showToday = todayIndex >= range.start && todayIndex <= range.end;
   const baseLayout = layoutTimeline(events, range, 56, {
     todayDayIndex: showToday ? todayIndex : undefined,
-    expandedId: compareMode ? null : expandedId,
+    expandedId: layoutExpandedId,
+    expandedExtraPx: measuredExpandedExtraPx ?? undefined,
   });
   const layout = {
     pixelsPerDay: baseLayout.pixelsPerDay * scale,
@@ -139,6 +154,9 @@ export function HistoricalTimeline({
               event.personal && onDeletePersonalEvent
                 ? () => onDeletePersonalEvent(event.id)
                 : undefined
+            }
+            expandedDetailsRef={
+              !compareMode && expandedId === event.id ? expandedDetailsRef : undefined
             }
           />
         );

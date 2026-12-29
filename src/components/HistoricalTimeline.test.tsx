@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -62,6 +62,37 @@ describe("HistoricalTimeline", () => {
     );
 
     expect(screen.getByText(/Apollo 11/)).toBeInTheDocument();
+  });
+
+  it("pushes the next event below a tall expanded details section", async () => {
+    const verboseDescription = "Detail line. ".repeat(40);
+    const pair = [
+      {
+        id: "verbose-a",
+        title: "Verbose event",
+        start: { era: "CE" as const, year: 1969, month: 7, day: 20, precision: "exact" as const },
+        end: { era: "CE" as const, year: 1969, month: 7, day: 20, precision: "exact" as const },
+        description: verboseDescription,
+      },
+      {
+        id: "verbose-b",
+        title: "Following event",
+        start: { era: "CE" as const, year: 1969, month: 7, day: 21, precision: "exact" as const },
+        end: { era: "CE" as const, year: 1969, month: 7, day: 21, precision: "exact" as const },
+        description: "Next day.",
+      },
+    ];
+    const user = userEvent.setup();
+    render(<TimelineWithExpansion events={pair} />);
+
+    const following = () => screen.getByTestId("event-title-verbose-b").closest("article") as HTMLElement;
+
+    await user.click(screen.getByText("Verbose event"));
+    await waitFor(() => {
+      const detailsBottom = screen.getByText(/Detail line\./).getBoundingClientRect().bottom;
+      const followingTop = following().getBoundingClientRect().top;
+      expect(followingTop).toBeGreaterThanOrEqual(detailsBottom - 2);
+    });
   });
 
   it("keeps the date, marker, and title structure", () => {

@@ -41,6 +41,103 @@ describe("TimelineApp zoom navigation", () => {
     vi.restoreAllMocks();
   });
 
+  function getTimelineScale(): number {
+    const section = document.querySelector("[data-timeline-section]");
+    return section ? parseFloat(section.getAttribute("data-timeline-scale") ?? "1") : 1;
+  }
+
+  it("does not nest-scroll the mobile sticky header", async () => {
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    const header = screen.getByRole("banner");
+    expect(header.className).not.toMatch(/overflow-y-auto/);
+    expect(header.className).not.toMatch(/max-h-\[/);
+    expect(screen.getByRole("button", { name: "Add my event" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export JSON" })).toBeVisible();
+  });
+
+  it("scrolls to Today only after stored personal events are applied", async () => {
+    localStorage.setItem(
+      "eonloop.personalEvents",
+      JSON.stringify([
+        {
+          id: "personal-future",
+          title: "Future milestone",
+          personal: true,
+          description: "A stored personal event after the historical set.",
+          start: { era: "CE", year: 2030, precision: "year" },
+          end: { era: "CE", year: 2030, precision: "year" },
+        },
+      ]),
+    );
+    let scrolledBeforePersonal = false;
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      options?: ScrollIntoViewOptions,
+    ) {
+      if (!document.body.textContent?.includes("Future milestone")) {
+        scrolledBeforePersonal = true;
+      }
+      scrollIntoViewCalls.push({ target: this, options });
+      scrollIntoView(options);
+    }) as typeof Element.prototype.scrollIntoView;
+
+    render(<TimelineApp />);
+    await waitFor(() => expect(screen.getByText("Future milestone")).toBeInTheDocument());
+    expect(scrolledBeforePersonal).toBe(false);
+    await waitFor(() =>
+      expect(
+        scrollIntoViewCalls.some((call) => call.target.getAttribute("data-testid") === "today-marker"),
+      ).toBe(true),
+    );
+  });
+
+  it("resets custom scale when All clears the last category filter", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("button", { name: "Culture" }));
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(getTimelineScale()).toBeCloseTo(1.25, 2);
+
+    await user.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Auto-fit" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(getTimelineScale()).toBeCloseTo(1, 2));
+  });
+
+  it("resets custom scale when Today switches back to Full history", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(getTimelineScale()).toBeCloseTo(1.25, 2);
+    await user.click(screen.getByRole("button", { name: "Culture" }));
+    expect(screen.queryByTestId("today-marker")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByRole("button", { name: "Full history" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(screen.getByTestId("today-marker")).toBeInTheDocument());
+    await waitFor(() => expect(getTimelineScale()).toBeCloseTo(1, 2));
+  });
+
+  it("resets custom scale when jumping to a year outside the current range", async () => {
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("button", { name: "Culture" }));
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(getTimelineScale()).toBeCloseTo(1.25, 2);
+
+    await user.type(screen.getByPlaceholderText("Search events, people, or a year"), "1200");
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("button", { name: "Full history" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(getTimelineScale()).toBeCloseTo(1, 2));
+  });
+
   it("keeps controls in a sticky header after first load", async () => {
     render(<TimelineApp />);
   await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());

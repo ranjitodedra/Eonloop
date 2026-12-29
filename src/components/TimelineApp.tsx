@@ -116,6 +116,7 @@ export function TimelineApp() {
   const [editingPersonal, setEditingPersonal] = useState<TimelineEvent | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
   const [showGaps, setShowGaps] = useState(false);
   const [yearScrollTarget, setYearScrollTarget] = useState<HistoricalDate | null>(null);
   const todayMarkerRef = useRef<HTMLDivElement>(null);
@@ -143,6 +144,7 @@ export function TimelineApp() {
   useEffect(() => {
     setPairs(loadComparisons());
     setPersonalEvents(loadPersonalEvents());
+    setStorageReady(true);
   }, []);
 
   const range = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
@@ -286,10 +288,25 @@ export function TimelineApp() {
   }, []);
 
   useEffect(() => {
+    if (!storageReady) return;
     if (didInitialScrollRef.current) return;
-    didInitialScrollRef.current = true;
-    scrollToToday();
-  }, [scrollToToday]);
+    let cancelled = false;
+    let attempts = 0;
+    const tryScroll = () => {
+      if (cancelled || didInitialScrollRef.current) return;
+      if (todayMarkerRef.current) {
+        didInitialScrollRef.current = true;
+        scrollToToday();
+        return;
+      }
+      attempts += 1;
+      if (attempts < 8) requestAnimationFrame(tryScroll);
+    };
+    requestAnimationFrame(tryScroll);
+    return () => {
+      cancelled = true;
+    };
+  }, [storageReady, visibleEvents, scrollToToday]);
 
   useEffect(() => {
     if (!showPersonalForm) return;
@@ -355,6 +372,7 @@ export function TimelineApp() {
     const isVisible = visibleEvents.some((event) => event.id === id);
     if (!isVisible) {
       setCategories([]);
+      applyAutoFit();
       pendingEventScrollId.current = id;
       return;
     }
@@ -370,6 +388,7 @@ export function TimelineApp() {
     if (dayIndex < currentRange.start || dayIndex > currentRange.end) {
       setZoomMode("full-history");
       setRangeMode("full-history");
+      setScale(1);
     }
     pendingYearScrollRef.current = true;
   };
@@ -380,6 +399,7 @@ export function TimelineApp() {
     if (todayIndex < currentRange.start || todayIndex > currentRange.end) {
       setZoomMode("full-history");
       setRangeMode("full-history");
+      setScale(1);
       pendingTodayScrollRef.current = true;
       return;
     }
@@ -456,7 +476,7 @@ export function TimelineApp() {
       <header
         ref={stickyHeaderRef}
         role="banner"
-        className="sticky top-0 z-20 -mx-4 max-h-[min(42vh,20rem)] space-y-2 overflow-y-auto border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-2 backdrop-blur md:-mx-6 md:max-h-none md:space-y-3 md:overflow-visible md:px-6 md:py-3"
+        className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-2 backdrop-blur md:-mx-6 md:space-y-3 md:px-6 md:py-3"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -469,7 +489,7 @@ export function TimelineApp() {
           selected={categories}
           onChange={(next) => {
             setCategories(next);
-            if (next.length > 0) applyAutoFit();
+            applyAutoFit();
           }}
         />
         <DateNavigator events={events} onSelectEvent={handleSelectSearchEvent} onJumpToYear={handleJumpToYear} />
@@ -588,6 +608,7 @@ export function TimelineApp() {
       <div
         ref={timelineSectionRef}
         data-timeline-section
+        data-timeline-scale={scale}
         className={stickyScrollMarginClass}
         style={stickyScrollMarginStyle}
       >

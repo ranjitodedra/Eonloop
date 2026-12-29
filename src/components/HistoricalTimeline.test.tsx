@@ -95,6 +95,89 @@ describe("HistoricalTimeline", () => {
     });
   });
 
+  it("keeps expanded details from covering the next event after zoom out", async () => {
+    const pair = [
+      {
+        id: "verbose-a",
+        title: "Verbose event",
+        start: { era: "CE" as const, year: 1969, month: 7, day: 20, precision: "exact" as const },
+        end: { era: "CE" as const, year: 1969, month: 7, day: 20, precision: "exact" as const },
+        description: "Detail line. ".repeat(40),
+      },
+      {
+        id: "verbose-b",
+        title: "Following event",
+        start: { era: "CE" as const, year: 1969, month: 7, day: 21, precision: "exact" as const },
+        end: { era: "CE" as const, year: 1969, month: 7, day: 21, precision: "exact" as const },
+        description: "Next day.",
+      },
+    ];
+    const user = userEvent.setup();
+    const detailsHeight = 180;
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
+      if (this.textContent?.includes("Detail line.")) {
+        return {
+          height: detailsHeight,
+          width: 200,
+          top: 0,
+          left: 0,
+          bottom: detailsHeight,
+          right: 200,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        } as DOMRect;
+      }
+      return originalRect.call(this);
+    };
+
+    try {
+      render(
+        <HistoricalTimeline
+          events={pair}
+          today={today}
+          zoomMode="custom"
+          rangeMode="full-history"
+          scale={0.8}
+          expandedId={null}
+          selectedIds={[]}
+          showGaps={false}
+          onToggleEvent={() => undefined}
+        />,
+      );
+      const collapsedFollowingTop = parseFloat(
+        (screen.getByTestId("event-title-verbose-b").closest("article") as HTMLElement).style.top,
+      );
+
+      cleanup();
+      render(
+        <HistoricalTimeline
+          events={pair}
+          today={today}
+          zoomMode="custom"
+          rangeMode="full-history"
+          scale={0.8}
+          expandedId="verbose-a"
+          selectedIds={[]}
+          showGaps={false}
+          onToggleEvent={() => undefined}
+        />,
+      );
+
+      await waitFor(() => {
+        const expanded = screen.getByTestId("event-title-verbose-a").closest("article") as HTMLElement;
+        const following = screen.getByTestId("event-title-verbose-b").closest("article") as HTMLElement;
+        const expandedTop = parseFloat(expanded.style.top);
+        const followingTop = parseFloat(following.style.top);
+        expect(followingTop - expandedTop).toBeGreaterThanOrEqual(detailsHeight - 1);
+        expect(followingTop).toBeGreaterThan(collapsedFollowingTop);
+      });
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalRect;
+    }
+  });
+
   it("keeps the date, marker, and title structure", () => {
     render(
       <HistoricalTimeline

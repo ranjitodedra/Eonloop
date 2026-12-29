@@ -17,6 +17,7 @@ export function TimelineEvent({
   onEditPersonal,
   onDeletePersonal,
   expandedDetailsRef,
+  expandedArticleRef,
 }: {
   event: TimelineEventType;
   today: HistoricalDate;
@@ -29,6 +30,7 @@ export function TimelineEvent({
   onEditPersonal?: () => void;
   onDeletePersonal?: () => void;
   expandedDetailsRef?: RefObject<HTMLDivElement | null>;
+  expandedArticleRef?: RefObject<HTMLElement | null>;
 }) {
   const sameCalendarDay =
     event.start.year === event.end.year &&
@@ -43,7 +45,10 @@ export function TimelineEvent({
 
   return (
     <article
-      ref={markerRef}
+      ref={(element) => {
+        markerRef?.(element);
+        if (expandedArticleRef) expandedArticleRef.current = element;
+      }}
       className="absolute left-0 right-0 grid grid-cols-[5.5rem_1.25rem_1fr] gap-x-3 md:grid-cols-[7.5rem_1.25rem_1fr]"
       style={{ top }}
     >

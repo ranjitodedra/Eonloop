@@ -8,6 +8,7 @@ import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } fro
 import { TimelineEvent } from "./TimelineEvent";
 
 const MARKER_CENTER_OFFSET = 9;
+const MIN_GAP_PX = 56;
 
 export function HistoricalTimeline({
   events,
@@ -51,6 +52,7 @@ export function HistoricalTimeline({
   onDeletePersonalEvent?: (id: string) => void;
 }) {
   const expandedDetailsRef = useRef<HTMLDivElement>(null);
+  const expandedArticleRef = useRef<HTMLElement | null>(null);
   const [measuredExpandedExtraPx, setMeasuredExpandedExtraPx] = useState<number | null>(null);
   const layoutExpandedId = compareMode ? null : expandedId;
 
@@ -59,18 +61,20 @@ export function HistoricalTimeline({
       setMeasuredExpandedExtraPx(null);
       return;
     }
-    const node = expandedDetailsRef.current;
+    const node = expandedArticleRef.current;
     if (!node) return;
-    setMeasuredExpandedExtraPx(Math.ceil(node.getBoundingClientRect().height));
+    const articleHeight = Math.ceil(node.getBoundingClientRect().height);
+    setMeasuredExpandedExtraPx(Math.max(0, articleHeight - MIN_GAP_PX * scale));
   }, [layoutExpandedId, events, scale]);
 
   const range = resolveTimelineRange(zoomMode, rangeMode, events, today);
   const todayIndex = toDayIndex(today);
   const showToday = todayIndex >= range.start && todayIndex <= range.end;
-  const baseLayout = layoutTimeline(events, range, 56, {
+  const baseLayout = layoutTimeline(events, range, MIN_GAP_PX, {
     todayDayIndex: showToday ? todayIndex : undefined,
     expandedId: layoutExpandedId,
-    expandedExtraPx: measuredExpandedExtraPx ?? undefined,
+    expandedExtraPx:
+      measuredExpandedExtraPx === null ? undefined : measuredExpandedExtraPx / Math.max(scale, Number.EPSILON),
   });
   const layout = {
     pixelsPerDay: baseLayout.pixelsPerDay * scale,
@@ -157,6 +161,9 @@ export function HistoricalTimeline({
             }
             expandedDetailsRef={
               !compareMode && expandedId === event.id ? expandedDetailsRef : undefined
+            }
+            expandedArticleRef={
+              !compareMode && expandedId === event.id ? expandedArticleRef : undefined
             }
           />
         );

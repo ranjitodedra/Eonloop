@@ -178,6 +178,28 @@ describe("HistoricalTimeline", () => {
     }
   });
 
+  it("keeps the same vertical gap between consecutive events", () => {
+    render(
+      <HistoricalTimeline
+        events={HISTORICAL_EVENTS}
+        today={today}
+        zoomMode="full-history"
+        rangeMode="full-history"
+        expandedId={null}
+        selectedIds={[]}
+        showGaps={false}
+        onToggleEvent={() => undefined}
+      />,
+    );
+    const tops = HISTORICAL_EVENTS.map((event) =>
+      parseFloat((screen.getByTestId(`event-title-${event.id}`).closest("article") as HTMLElement).style.top),
+    ).sort((a, b) => a - b);
+    const gaps = tops.slice(1).map((top, index) => top - tops[index]);
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(new Set(gaps.map((gap) => Math.round(gap))).size).toBe(1);
+    expect(gaps[0]).toBe(56);
+  });
+
   it("keeps the date, marker, and title structure", () => {
     render(
       <HistoricalTimeline

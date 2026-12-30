@@ -198,22 +198,13 @@ export function TimelineApp() {
     if (!section) return;
     const rect = section.getBoundingClientRect();
     const viewportAnchorPx = window.innerHeight / 2;
-    const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
-    const baseLayout = layoutTimeline(visibleEvents, currentRange, 56, {
-      todayDayIndex:
-        toDayIndex(today) >= currentRange.start && toDayIndex(today) <= currentRange.end
-          ? toDayIndex(today)
-          : undefined,
-    });
     zoomScrollAnchorRef.current = captureZoomScrollAnchor({
       sectionTopInViewport: rect.top,
       sectionHeight: rect.height,
       viewportAnchorPx,
-      rangeStart: currentRange.start,
-      pixelsPerDay: baseLayout.pixelsPerDay,
       scale,
     });
-  }, [rangeMode, scale, today, visibleEvents, zoomMode]);
+  }, [scale]);
 
   const personalEventDatesChanged = (before: TimelineEvent, after: TimelineEvent) => {
     const sameDate = (a: TimelineEvent["start"], b: TimelineEvent["start"]) =>
@@ -344,23 +335,14 @@ export function TimelineApp() {
     zoomScrollAnchorRef.current = null;
     const section = timelineSectionRef.current;
     if (!section) return;
-    const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
-    const baseLayout = layoutTimeline(visibleEvents, currentRange, 56, {
-      todayDayIndex:
-        toDayIndex(today) >= currentRange.start && toDayIndex(today) <= currentRange.end
-          ? toDayIndex(today)
-          : undefined,
-    });
     const sectionTopInDocument = section.getBoundingClientRect().top + window.scrollY;
     window.scrollTo({
       top: computeZoomRestoreScrollTop(anchor, {
         sectionTopInDocument,
-        rangeStart: currentRange.start,
-        pixelsPerDay: baseLayout.pixelsPerDay,
         scale,
       }),
     });
-  }, [scale, zoomMode, rangeMode, visibleEvents, today]);
+  }, [scale]);
 
   useEffect(() => {
     if (pendingEventScrollId.current) {

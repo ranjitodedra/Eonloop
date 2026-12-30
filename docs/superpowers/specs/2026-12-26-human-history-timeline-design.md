@@ -13,8 +13,8 @@ This is not an encyclopedia, dashboard, or complex data visualization. The centr
 
 These decisions were confirmed during design review:
 
-- Spacing is strictly proportional. A 20-year gap occupies twice the vertical distance of a 10-year gap.
-- If titles would overlap, the pixels-per-year scale increases and the page grows taller. Events are never hidden or collapsed to save space.
+- Events stay compact with the same vertical gap between consecutive events. Relative labels such as `57 years ago` show how far apart events are.
+- Events are never hidden or collapsed to save space. Titles keep a minimum readable gap.
 - First load shows Full history and lands at Today, so the visitor scrolls upward into the past.
 - Jumping to a year keeps the current zoom and scrolls that year into view. If the year is outside the current range, the site switches to Full history, then scrolls.
 - Search shows a short match list. Choosing a match scrolls to that event and does not hide other events.
@@ -88,17 +88,17 @@ The same single-column layout is used on desktop and mobile. The date column nar
 
 ### Positioning
 
-Each event’s vertical position is computed from its start date within the current visible range. Range events are placed at their start date. The end date is used for labels, relative time, and comparison, not for a second marker. A point event uses the same date as both start and end.
+Events are ordered by start date. Consecutive events, and Today when it is shown, use the same vertical gap. Range events are placed at their start date. The end date is used for labels, relative time, and comparison, not for a second marker. A point event uses the same date as both start and end.
 
 ### Scale rule
 
-The layout engine chooses the smallest pixels-per-year value that:
+The layout engine:
 
-1. Keeps spacing strictly proportional to time
-2. Keeps a minimum readable gap between consecutive event titles
+1. Keeps chronological order
+2. Uses the same compact gap between consecutive events
 3. Never hides an event
 
-If those constraints conflict, the scale grows. The page becomes taller.
+Zoom-in and zoom-out change that uniform gap. The page grows or shrinks with the number of visible events.
 
 ### Modes
 
@@ -324,7 +324,7 @@ Single-page Next.js app using React, TypeScript, and Tailwind CSS.
 2. Load personal events and saved comparisons from `localStorage`.
 3. Apply category filters.
 4. Compute the visible date range from the current zoom mode.
-5. Compute a strictly proportional scale that also preserves title spacing.
+5. Place visible events in chronological order with a compact equal gap.
 6. Render dates, markers, titles, and relative labels.
 7. Search, compare, and personal-event edits update the same visible set and, when required, the scale.
 
@@ -343,7 +343,7 @@ Unit tests cover:
 - Relative time for past, future, ongoing, range, and approximate dates
 - Comparison methods: start-to-start, end-to-start, end-to-end, and Today
 - Auto-fit ranges and padding
-- Scale growth when titles would otherwise overlap
+- Equal compact spacing between consecutive events
 
 Browser checks cover the acceptance list:
 

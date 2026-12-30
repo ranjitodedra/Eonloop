@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
 import { computeFullHistoryRange } from "./range";
-import { layoutTimeline } from "./layout";
+import { layoutTimeline, topForDayIndex } from "./layout";
 
 const range = {
   start: toDayIndex({ era: "CE", year: 1900, precision: "year" }),
@@ -34,11 +34,13 @@ const events = [
 ];
 
 describe("layoutTimeline", () => {
-  it("keeps a 20-year gap twice as tall as a 10-year gap", () => {
-    const layout = layoutTimeline(events, range, 8);
+  it("keeps the same compact gap between events regardless of the years between them", () => {
+    const minGapPx = 56;
+    const layout = layoutTimeline(events, range, minGapPx);
     const gapAB = layout.items[1].top - layout.items[0].top;
     const gapBC = layout.items[2].top - layout.items[1].top;
-    expect(gapBC / gapAB).toBeCloseTo(2, 3);
+    expect(gapAB).toBe(minGapPx);
+    expect(gapBC).toBe(minGapPx);
   });
 
   it("separates events that share the same start day", () => {
@@ -142,7 +144,7 @@ describe("layoutTimeline", () => {
     expect(gapWith - gapWithout).toBeGreaterThanOrEqual(200);
   });
 
-  it("grows the scale when events would otherwise overlap", () => {
+  it("uses the same gap for close events as for distant events", () => {
     const close = [
       events[0],
       {
@@ -152,6 +154,28 @@ describe("layoutTimeline", () => {
       },
     ];
     const layout = layoutTimeline(close, range, 48);
-    expect(layout.items[1].top - layout.items[0].top).toBeGreaterThanOrEqual(48);
+    expect(layout.items[1].top - layout.items[0].top).toBe(48);
+  });
+
+  it("places Today in chronological order with the same compact gap", () => {
+    const minGapPx = 56;
+    const layout = layoutTimeline(events, range, minGapPx, {
+      todayDayIndex: toDayIndex({ era: "CE", year: 1930, precision: "year" }),
+    });
+    expect(layout.todayTop).toBe(layout.items[1].top + minGapPx);
+    expect(layout.items[2].top - layout.todayTop!).toBe(minGapPx);
+  });
+});
+
+describe("topForDayIndex", () => {
+  it("places a year between two events inside their compact gap", () => {
+    const layout = layoutTimeline(events, range, 56);
+    const midpoint = topForDayIndex(
+      layout,
+      events,
+      toDayIndex({ era: "CE", year: 1915, precision: "year" }),
+    );
+    expect(midpoint).toBeGreaterThan(layout.items[0].top);
+    expect(midpoint).toBeLessThan(layout.items[1].top);
   });
 });

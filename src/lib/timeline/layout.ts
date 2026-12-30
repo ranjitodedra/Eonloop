@@ -20,90 +20,94 @@ export interface LayoutOptions {
   expandedExtraPx?: number;
 }
 
-/** When scale-from-gap would exceed this, stack close events at minGapPx instead. */
-const MAX_PROPORTIONAL_HEIGHT_PX = 2_000_000;
+type Marker =
+  | { kind: "event"; id: string; day: number }
+  | { kind: "today"; day: number };
 
 export function layoutTimeline(
   events: TimelineEvent[],
-  range: DayRange,
+  _range: DayRange,
   minGapPx = 56,
   options: LayoutOptions = {},
 ): TimelineLayout {
-  const span = Math.max(range.end - range.start, 1);
   const sorted = [...events].sort((a, b) => {
     const dayDelta = toDayIndex(a.start) - toDayIndex(b.start);
     return dayDelta !== 0 ? dayDelta : a.id.localeCompare(b.id);
   });
-  let pixelsPerDay = 720 / span;
 
-  for (let i = 1; i < sorted.length; i += 1) {
-    const delta = toDayIndex(sorted[i].start) - toDayIndex(sorted[i - 1].start);
-    if (delta <= 0) continue;
-    const gapScale = minGapPx / delta + Number.EPSILON;
-    const nextPixelsPerDay = Math.max(pixelsPerDay, gapScale);
-    if (span * nextPixelsPerDay > MAX_PROPORTIONAL_HEIGHT_PX) continue;
-    pixelsPerDay = nextPixelsPerDay;
-  }
-
-  const items = sorted.map((event) => ({
+  const markers: Marker[] = sorted.map((event) => ({
+    kind: "event",
     id: event.id,
-    top: (toDayIndex(event.start) - range.start) * pixelsPerDay,
+    day: toDayIndex(event.start),
   }));
-
-  let todayTop =
-    options.todayDayIndex === undefined
-      ? null
-      : (options.todayDayIndex - range.start) * pixelsPerDay;
-
-  type StackEntry = { kind: "event"; index: number } | { kind: "today" };
-  const stackOrder: StackEntry[] = items.map((_, index) => ({ kind: "event", index }));
-  if (todayTop !== null) stackOrder.push({ kind: "today" });
-  stackOrder.sort((a, b) => {
-    const topA =
-      a.kind === "today" ? todayTop! : items[a.index].top;
-    const topB =
-      b.kind === "today" ? todayTop! : items[b.index].top;
-    return topA - topB;
+  if (options.todayDayIndex !== undefined) {
+    markers.push({ kind: "today", day: options.todayDayIndex });
+  }
+  markers.sort((a, b) => {
+    if (a.day !== b.day) return a.day - b.day;
+    if (a.kind === b.kind) return 0;
+    return a.kind === "today" ? 1 : -1;
   });
 
-  for (let i = 1; i < stackOrder.length; i += 1) {
-    const prev = stackOrder[i - 1];
-    const current = stackOrder[i];
-    const prevBottom =
-      (prev.kind === "today" ? todayTop! : items[prev.index].top) + minGapPx;
-    const currentTop = current.kind === "today" ? todayTop! : items[current.index].top;
-    if (currentTop < prevBottom) {
-      if (current.kind === "today") todayTop = prevBottom;
-      else items[current.index].top = prevBottom;
-    }
+  const items: LayoutItem[] = [];
+  let todayTop: number | null = null;
+  let top = 0;
+  for (const marker of markers) {
+    if (marker.kind === "today") todayTop = top;
+    else items.push({ id: marker.id, top });
+    top += minGapPx;
   }
 
-  const expandedExtraPx = options.expandedExtraPx ?? 120;
-  if (options.expandedId) {
-    const expandedIndex = items.findIndex((item) => item.id === options.expandedId);
-    if (expandedIndex >= 0) {
-      const threshold = items[expandedIndex].top + minGapPx;
-      for (let i = 0; i < items.length; i += 1) {
-        if (items[i].top >= threshold) {
-          items[i].top += expandedExtraPx;
-        }
+  const expandedExtraPx = options.expandedExtraPx ?? 0;
+  if (options.expandedId && expandedExtraPx > 0) {
+    const expanded = items.find((item) => item.id === options.expandedId);
+    if (expanded) {
+      const threshold = expanded.top + minGapPx;
+      for (const item of items) {
+        if (item.top >= threshold) item.top += expandedExtraPx;
       }
       if (todayTop !== null && todayTop >= threshold) {
         todayTop += expandedExtraPx;
       }
+      top += expandedExtraPx;
     }
   }
 
-  const baseHeight = span * pixelsPerDay;
-  const eventBottom =
-    items.length > 0 ? Math.max(...items.map((item) => item.top)) + minGapPx : 0;
-  const todayBottom = todayTop === null ? 0 : todayTop + minGapPx;
-  const stackedHeight = Math.max(eventBottom, todayBottom, baseHeight);
-
   return {
-    pixelsPerDay,
-    height: stackedHeight,
+    pixelsPerDay: minGapPx,
+    height: Math.max(top, minGapPx),
     items,
     todayTop,
   };
+}
+
+export function topForDayIndex(
+  layout: TimelineLayout,
+  events: TimelineEvent[],
+  dayIndex: number,
+  todayDayIndex?: number,
+): number {
+  const points = layout.items.map((item) => {
+    const event = events.find((entry) => entry.id === item.id);
+    return { day: event ? toDayIndex(event.start) : 0, top: item.top };
+  });
+  if (layout.todayTop !== null && todayDayIndex !== undefined) {
+    points.push({ day: todayDayIndex, top: layout.todayTop });
+  }
+  if (points.length === 0) return 0;
+  points.sort((a, b) => a.day - b.day || a.top - b.top);
+
+  if (dayIndex <= points[0].day) return points[0].top;
+  const last = points[points.length - 1];
+  if (dayIndex >= last.day) return last.top;
+
+  for (let i = 1; i < points.length; i += 1) {
+    const previous = points[i - 1];
+    const current = points[i];
+    if (dayIndex > current.day) continue;
+    const span = Math.max(current.day - previous.day, 1);
+    const ratio = (dayIndex - previous.day) / span;
+    return previous.top + (current.top - previous.top) * ratio;
+  }
+  return last.top;
 }

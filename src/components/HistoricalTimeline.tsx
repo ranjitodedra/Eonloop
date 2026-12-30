@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { toDayIndex, wholeYearsBetween } from "@/lib/dates/historicalDate";
-import { layoutTimeline } from "@/lib/timeline/layout";
+import { layoutTimeline, topForDayIndex } from "@/lib/timeline/layout";
 import { resolveTimelineRange } from "@/lib/timeline/range";
 import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } from "@/types/timeline";
 import { TimelineEvent } from "./TimelineEvent";
@@ -83,7 +83,10 @@ export function HistoricalTimeline({
   };
   const todayTop = baseLayout.todayTop === null ? null : baseLayout.todayTop * scale;
   const yearScrollTop =
-    yearScrollTarget === null ? null : (toDayIndex(yearScrollTarget) - range.start) * layout.pixelsPerDay;
+    yearScrollTarget === null
+      ? null
+      : topForDayIndex(baseLayout, events, toDayIndex(yearScrollTarget), showToday ? todayIndex : undefined) *
+        scale;
   const titles = new Map(events.map((event) => [event.id, event.title]));
 
   const bracketTop =

@@ -445,4 +445,13 @@ describe("TimelineApp zoom navigation", () => {
       ).toBe(true);
     });
   });
+
+  it("links Contribute to the add-event form", () => {
+    render(<TimelineApp />);
+    const contribute = screen.getByRole("link", { name: "Contribute" });
+    expect(contribute).toHaveAttribute(
+      "href",
+      "https://github.com/ranjitodedra/Eonloop/issues/new?template=add-event.yml",
+    );
+  });
 });

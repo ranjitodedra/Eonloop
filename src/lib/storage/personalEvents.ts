@@ -1,5 +1,6 @@
 import { validateHistoricalDate } from "@/lib/dates/parsePersonalEventDate";
 import { toDayIndex } from "@/lib/dates/historicalDate";
+import { isOptionalHttpUrl } from "@/lib/urls/httpUrl";
 import type { HistoricalDate, TimelineEvent } from "@/types/timeline";
 
 const KEY = "eonloop.personalEvents";
@@ -27,6 +28,8 @@ export function isValidPersonalEvent(value: unknown): value is TimelineEvent {
   if (toDayIndex(event.start) > toDayIndex(event.end, "end")) return false;
   if (event.people !== undefined && !isOptionalStringArray(event.people)) return false;
   if (event.sourceUrls !== undefined && !isOptionalStringArray(event.sourceUrls)) return false;
+  if (!isOptionalHttpUrl(event.imageUrl)) return false;
+  if (!isOptionalHttpUrl(event.url)) return false;
   if (event.relatedEventIds !== undefined) {
     if (!Array.isArray(event.relatedEventIds)) return false;
     if (!event.relatedEventIds.every((id) => typeof id === "string")) return false;

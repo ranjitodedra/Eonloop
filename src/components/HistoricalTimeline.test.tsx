@@ -43,7 +43,7 @@ describe("HistoricalTimeline", () => {
     expect(screen.getByText("First humans land on the Moon")).toBeInTheDocument();
     expect(screen.queryByText(/Apollo 11/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByText("First humans land on the Moon"));
+    await user.click(screen.getByTestId("event-date-moon-landing"));
     expect(screen.getByText(/Apollo 11/)).toBeInTheDocument();
   });
 
@@ -197,7 +197,7 @@ describe("HistoricalTimeline", () => {
     const gaps = tops.slice(1).map((top, index) => top - tops[index]);
     expect(gaps.length).toBeGreaterThan(1);
     expect(new Set(gaps.map((gap) => Math.round(gap))).size).toBe(1);
-    expect(gaps[0]).toBe(56);
+    expect(gaps[0]).toBe(72);
   });
 
   it("keeps the date, marker, and title structure", () => {
@@ -216,5 +216,44 @@ describe("HistoricalTimeline", () => {
     expect(screen.getByTestId("timeline-line")).toBeInTheDocument();
     expect(screen.getByTestId("event-date-chatgpt")).toBeInTheDocument();
     expect(screen.getByTestId("event-title-chatgpt")).toBeInTheDocument();
+  });
+
+  it("renders one cropped image from a URL beside the event text", () => {
+    render(
+      <HistoricalTimeline
+        events={HISTORICAL_EVENTS.slice(-1)}
+        today={today}
+        zoomMode="full-history"
+        rangeMode="full-history"
+        expandedId={null}
+        selectedIds={[]}
+        showGaps={false}
+        onToggleEvent={() => undefined}
+      />,
+    );
+    const image = document.querySelector("img.timeline-event-image") as HTMLImageElement;
+    expect(image).toBeTruthy();
+    expect(image.getAttribute("src")).toMatch(/^https:\/\//);
+    expect(image.className).toContain("timeline-event-image");
+  });
+
+  it("makes a linked event title a link that looks plain until hover", () => {
+    render(
+      <HistoricalTimeline
+        events={HISTORICAL_EVENTS.slice(-1)}
+        today={today}
+        zoomMode="full-history"
+        rangeMode="full-history"
+        expandedId={null}
+        selectedIds={[]}
+        showGaps={false}
+        onToggleEvent={() => undefined}
+      />,
+    );
+    const title = screen.getByTestId("event-title-chatgpt");
+    const link = title.closest("a");
+    expect(link).toHaveAttribute("href", "https://en.wikipedia.org/wiki/ChatGPT");
+    expect(link).toHaveClass("timeline-event-title");
+    expect(link?.className).not.toContain("underline");
   });
 });

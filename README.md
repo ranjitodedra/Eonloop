@@ -4,6 +4,19 @@ A single-column vertical timeline of human history. Dates sit to the left of a t
 
 Design and behavior are defined in the [Human History Timeline design spec](docs/superpowers/specs/2026-12-26-human-history-timeline-design.md).
 
+## Contribute
+
+You can add a historical event or change the code.
+
+- [Add a historical event](https://github.com/ranjitodedra/Eonloop/issues/new?template=add-event.yml) with an optional image URL and article or video link
+- [Contribute code](https://github.com/ranjitodedra/Eonloop/issues/new?template=contribute-code.yml)
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for the event template, field list, and pull request steps
+
+Public events live in [`src/data/events.ts`](src/data/events.ts). Each event can include:
+
+- `imageUrl` — optional public image address
+- `url` — optional article or video link
+
 ## Setup
 
 ```bash

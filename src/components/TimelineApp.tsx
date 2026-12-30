@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { compareEvents, todayAsEvent } from "@/lib/compare/compareEvents";
+import { ADD_EVENT_ISSUE_URL } from "@/lib/contribute";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
 import { filterEvents } from "@/lib/filters/filterEvents";
 import {
@@ -12,7 +13,7 @@ import {
   savePersonalEvents,
 } from "@/lib/storage/personalEvents";
 import { loadComparisons, saveComparisons } from "@/lib/storage/comparisons";
-import { layoutTimeline } from "@/lib/timeline/layout";
+import { layoutTimeline, TIMELINE_MIN_GAP_PX } from "@/lib/timeline/layout";
 import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
 import {
   captureZoomScrollAnchor,
@@ -75,7 +76,7 @@ function markerTopForId(
   const todayIndex = toDayIndex(today);
   const showToday = todayIndex >= range.start && todayIndex <= range.end;
   if (id === "today" && !showToday) return null;
-  const baseLayout = layoutTimeline(events, range, 56, {
+  const baseLayout = layoutTimeline(events, range, TIMELINE_MIN_GAP_PX, {
     todayDayIndex: showToday ? todayIndex : undefined,
     expandedId: null,
   });
@@ -474,7 +475,17 @@ export function TimelineApp() {
             <p className="font-sans text-xs uppercase tracking-[0.08em] text-[#8a8680]">Human History</p>
             <h1 className="mt-1 text-xl font-normal md:text-2xl">Human History</h1>
           </div>
-          <ComparisonMode enabled={compareEnabled} onToggle={handleCompareToggle} />
+          <div className="flex items-center gap-3">
+            <a
+              href={ADD_EVENT_ISSUE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans text-sm text-[#5c5854] underline underline-offset-2"
+            >
+              Contribute
+            </a>
+            <ComparisonMode enabled={compareEnabled} onToggle={handleCompareToggle} />
+          </div>
         </div>
         <TimelineFilters
           selected={categories}

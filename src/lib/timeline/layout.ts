@@ -2,6 +2,8 @@ import { toDayIndex } from "@/lib/dates/historicalDate";
 import type { TimelineEvent } from "@/types/timeline";
 import type { DayRange } from "./range";
 
+export const TIMELINE_MIN_GAP_PX = 72;
+
 export interface LayoutItem {
   id: string;
   top: number;
@@ -27,7 +29,7 @@ type Marker =
 export function layoutTimeline(
   events: TimelineEvent[],
   _range: DayRange,
-  minGapPx = 56,
+  minGapPx = TIMELINE_MIN_GAP_PX,
   options: LayoutOptions = {},
 ): TimelineLayout {
   const sorted = [...events].sort((a, b) => {

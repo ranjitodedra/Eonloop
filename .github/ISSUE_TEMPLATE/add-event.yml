@@ -1,0 +1,80 @@
+name: Add a historical event
+description: Submit an event with an optional image URL and article or video link.
+title: "Event: "
+labels: ["enhancement", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to propose a public historical event.
+
+        If you want to add the event yourself, follow [CONTRIBUTING.md](https://github.com/ranjitodedra/Eonloop/blob/main/CONTRIBUTING.md) and edit `src/data/events.ts`.
+  - type: input
+    id: title
+    attributes:
+      label: Event title
+      description: The name that should appear on the timeline.
+      placeholder: First humans land on the Moon
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Date or date range
+      description: Include BCE or CE. Examples: 20 July 1969, 1914–1918, 1200 BCE.
+      placeholder: 20 July 1969
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Short description
+      description: One or two sentences about what happened.
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Science
+        - Technology
+        - Wars and Conflict
+        - Politics
+        - Culture
+        - Entertainment
+        - Pop Culture
+        - People
+        - Exploration
+    validations:
+      required: true
+  - type: input
+    id: image-url
+    attributes:
+      label: Image URL
+      description: Optional. A public http or https image address. Do not upload a file here.
+      placeholder: https://upload.wikimedia.org/...
+    validations:
+      required: false
+  - type: input
+    id: article-or-video-url
+    attributes:
+      label: Article or video URL
+      description: Optional. A public page or video about this event.
+      placeholder: https://en.wikipedia.org/wiki/...
+    validations:
+      required: false
+  - type: input
+    id: people
+    attributes:
+      label: People
+      description: Optional. Names related to the event, separated by commas.
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes for maintainers
+      description: Optional. Sources, date uncertainty, or why this event belongs on the timeline.
+    validations:
+      required: false

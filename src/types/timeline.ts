@@ -30,6 +30,10 @@ export interface TimelineEvent {
   people?: string[];
   relatedEventIds?: string[];
   sourceUrls?: string[];
+  /** Optional public image address. Must be http or https. */
+  imageUrl?: string;
+  /** Optional article or video link. Must be http or https. */
+  url?: string;
   ongoing?: boolean;
   personal?: boolean;
 }

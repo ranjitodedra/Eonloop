@@ -5,6 +5,7 @@ import {
   formatPersonalEventDateInput,
   parsePersonalEventDate,
 } from "@/lib/dates/parsePersonalEventDate";
+import { parseHttpUrl } from "@/lib/urls/httpUrl";
 import type { Category, TimelineEvent } from "@/types/timeline";
 import { FILTER_CATEGORIES } from "./TimelineFilters";
 
@@ -24,6 +25,8 @@ export function PersonalEventForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [category, setCategory] = useState<Category | "">(initial?.category ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrls?.[0] ?? "");
+  const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
+  const [eventUrl, setEventUrl] = useState(initial?.url ?? "");
   const [ongoing, setOngoing] = useState(Boolean(initial?.ongoing));
   const [error, setError] = useState<string | null>(null);
   const initialDateText = initial
@@ -47,6 +50,16 @@ export function PersonalEventForm({
           setError("Enter a valid date or date range.");
           return;
         }
+        const trimmedImageUrl = imageUrl.trim();
+        const trimmedEventUrl = eventUrl.trim();
+        if (trimmedImageUrl && !parseHttpUrl(trimmedImageUrl)) {
+          setError("Enter a valid image URL.");
+          return;
+        }
+        if (trimmedEventUrl && !parseHttpUrl(trimmedEventUrl)) {
+          setError("Enter a valid article or video URL.");
+          return;
+        }
         onSave({
           id: initial?.id ?? `personal-${Date.now()}`,
           title: title.trim(),
@@ -55,6 +68,8 @@ export function PersonalEventForm({
           description: description.trim(),
           category: category || undefined,
           sourceUrls: sourceUrl.trim() ? [sourceUrl.trim()] : undefined,
+          imageUrl: trimmedImageUrl || undefined,
+          url: trimmedEventUrl || undefined,
           ongoing,
           personal: true,
         });
@@ -98,6 +113,22 @@ export function PersonalEventForm({
             </option>
           ))}
         </select>
+      </label>
+      <label className="mt-3 block">
+        Image URL
+        <input
+          value={imageUrl}
+          onChange={(e) => setImageUrl(e.target.value)}
+          className="mt-1 w-full border border-[#d8d4ce] px-2 py-1"
+        />
+      </label>
+      <label className="mt-3 block">
+        Article or video URL
+        <input
+          value={eventUrl}
+          onChange={(e) => setEventUrl(e.target.value)}
+          className="mt-1 w-full border border-[#d8d4ce] px-2 py-1"
+        />
       </label>
       <label className="mt-3 block">
         Source URL

@@ -62,4 +62,33 @@ describe("PersonalEventForm", () => {
     expect(screen.getByText("Title and date are required.")).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it("saves optional image and link URLs", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<PersonalEventForm onSave={onSave} onCancel={() => undefined} />);
+    await user.type(screen.getByLabelText(/^Title$/i), "Museum visit");
+    await user.type(screen.getByLabelText(/^Date or range$/i), "2019");
+    await user.type(screen.getByLabelText(/^Image URL$/i), "https://example.com/photo.jpg");
+    await user.type(screen.getByLabelText(/^Article or video URL$/i), "https://example.com/museum");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        imageUrl: "https://example.com/photo.jpg",
+        url: "https://example.com/museum",
+      }),
+    );
+  });
+
+  it("rejects an invalid image URL", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<PersonalEventForm onSave={onSave} onCancel={() => undefined} />);
+    await user.type(screen.getByLabelText(/^Title$/i), "Museum visit");
+    await user.type(screen.getByLabelText(/^Date or range$/i), "2019");
+    await user.type(screen.getByLabelText(/^Image URL$/i), "not-a-url");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Enter a valid image URL.")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

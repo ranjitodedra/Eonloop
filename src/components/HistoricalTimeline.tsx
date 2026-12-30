@@ -2,13 +2,14 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { toDayIndex, wholeYearsBetween } from "@/lib/dates/historicalDate";
-import { layoutTimeline, topForDayIndex } from "@/lib/timeline/layout";
+import { layoutTimeline, TIMELINE_MIN_GAP_PX, topForDayIndex } from "@/lib/timeline/layout";
+import { parseHttpUrl } from "@/lib/urls/httpUrl";
 import { resolveTimelineRange } from "@/lib/timeline/range";
 import type { HistoricalDate, TimelineEvent as TimelineEventType, ZoomMode } from "@/types/timeline";
 import { TimelineEvent } from "./TimelineEvent";
 
 const MARKER_CENTER_OFFSET = 9;
-const MIN_GAP_PX = 56;
+const MIN_GAP_PX = TIMELINE_MIN_GAP_PX;
 
 export function HistoricalTimeline({
   events,
@@ -88,6 +89,7 @@ export function HistoricalTimeline({
       : topForDayIndex(baseLayout, events, toDayIndex(yearScrollTarget), showToday ? todayIndex : undefined) *
         scale;
   const titles = new Map(events.map((event) => [event.id, event.title]));
+  const reserveImageColumn = events.some((event) => Boolean(parseHttpUrl(event.imageUrl)));
 
   const bracketTop =
     comparisonBracket === null
@@ -168,6 +170,8 @@ export function HistoricalTimeline({
             expandedArticleRef={
               !compareMode && expandedId === event.id ? expandedArticleRef : undefined
             }
+            reserveImageColumn={reserveImageColumn}
+            linksEnabled={!compareMode}
           />
         );
       })}

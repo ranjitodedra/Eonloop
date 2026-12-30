@@ -180,6 +180,10 @@ describe("personalEvents storage", () => {
     };
     expect(importPersonalEvents(JSON.stringify([{ ...base, people: "Ada" }]))).toEqual(importError);
     expect(importPersonalEvents(JSON.stringify([{ ...base, sourceUrls: 42 }]))).toEqual(importError);
+    expect(importPersonalEvents(JSON.stringify([{ ...base, imageUrl: "javascript:alert(1)" }]))).toEqual(
+      importError,
+    );
+    expect(importPersonalEvents(JSON.stringify([{ ...base, url: 12 }]))).toEqual(importError);
     expect(importPersonalEvents(JSON.stringify([{ ...base, description: 99 }]))).toEqual(importError);
     expect(
       importPersonalEvents(

@@ -19,7 +19,7 @@ export function DateNavigator({
   const matches = useMemo(() => (year ? [] : searchEvents(events, query).slice(0, 6)), [events, query, year]);
 
   return (
-    <div className="relative mt-4 max-w-md font-sans text-sm">
+    <div className="relative mt-4 w-full font-sans text-sm">
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}

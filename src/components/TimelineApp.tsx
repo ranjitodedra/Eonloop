@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HISTORICAL_EVENTS } from "@/data/events";
 import { compareEvents, todayAsEvent } from "@/lib/compare/compareEvents";
-import { ADD_EVENT_ISSUE_URL } from "@/lib/contribute";
 import { todayDate, toDayIndex } from "@/lib/dates/historicalDate";
 import { filterEvents } from "@/lib/filters/filterEvents";
 import {
@@ -14,6 +13,8 @@ import {
 } from "@/lib/storage/personalEvents";
 import { loadComparisons, saveComparisons } from "@/lib/storage/comparisons";
 import { layoutTimeline, TIMELINE_MIN_GAP_PX } from "@/lib/timeline/layout";
+import { NARROW_VIEWPORT_QUERY } from "@/lib/timeline/viewport";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatVisibleRangeLabel, resolveTimelineRange } from "@/lib/timeline/range";
 import {
   captureZoomScrollAnchor,
@@ -21,19 +22,16 @@ import {
   type ZoomScrollAnchor,
 } from "@/lib/timeline/zoomAnchor";
 import type { Category, CompareMethod, ComparisonPair, HistoricalDate, TimelineEvent, ZoomMode } from "@/types/timeline";
-import { ComparisonMode } from "./ComparisonMode";
 import { ComparisonPanel } from "./ComparisonPanel";
-import { DateNavigator } from "./DateNavigator";
 import { HistoricalTimeline } from "./HistoricalTimeline";
 import { PersonalEventForm } from "./PersonalEventForm";
-import { TimelineFilters } from "./TimelineFilters";
 import { useStickyHeaderOffset } from "@/hooks/useStickyHeaderOffset";
-import { TimelineZoomControls } from "./TimelineZoomControls";
+import { TimelineSidebar } from "./TimelineSidebar";
 
 const COMPARISON_COLORS = ["#8a7358", "#6d7c6b", "#6b7280"];
 
 function headerClearancePx(headerOffsetPx: number): number {
-  return (headerOffsetPx > 0 ? headerOffsetPx : 144) + 8;
+  return (headerOffsetPx > 0 ? headerOffsetPx : 16) + 8;
 }
 
 function scrollToMarker(marker: HTMLElement | null, headerOffsetPx = 0) {
@@ -72,6 +70,7 @@ function markerTopForId(
   scale: number,
   today: ReturnType<typeof todayDate>,
   expandedId: string | null,
+  itemHeights: Record<string, number> = {},
 ): number | null {
   const todayIndex = toDayIndex(today);
   const showToday = todayIndex >= range.start && todayIndex <= range.end;
@@ -79,6 +78,7 @@ function markerTopForId(
   const baseLayout = layoutTimeline(events, range, TIMELINE_MIN_GAP_PX, {
     todayDayIndex: showToday ? todayIndex : undefined,
     expandedId: null,
+    itemHeights,
   });
   if (id === "today") {
     return baseLayout.todayTop === null ? null : baseLayout.todayTop * scale;
@@ -126,6 +126,9 @@ export function TimelineApp() {
   const [storageReady, setStorageReady] = useState(false);
   const [showGaps, setShowGaps] = useState(false);
   const [yearScrollTarget, setYearScrollTarget] = useState<HistoricalDate | null>(null);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [itemHeights, setItemHeights] = useState<Record<string, number>>({});
+  const isNarrow = useMediaQuery(NARROW_VIEWPORT_QUERY);
   const todayMarkerRef = useRef<HTMLDivElement>(null);
   const yearScrollMarkerRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -136,8 +139,8 @@ export function TimelineApp() {
   const pendingEventScrollId = useRef<string | null>(null);
   const pendingYearScrollRef = useRef(false);
   const timelineSectionRef = useRef<HTMLDivElement>(null);
-  const stickyHeaderRef = useRef<HTMLElement>(null);
-  const stickyHeaderOffsetPx = useStickyHeaderOffset(stickyHeaderRef);
+  const stickyHeaderRef = useRef<HTMLDivElement>(null);
+  const stickyHeaderOffsetPx = useStickyHeaderOffset(stickyHeaderRef, isNarrow);
   const personalFormRegionRef = useRef<HTMLDivElement>(null);
   const comparisonPanelRegionRef = useRef<HTMLDivElement>(null);
   const zoomScrollAnchorRef = useRef<ZoomScrollAnchor | null>(null);
@@ -171,11 +174,11 @@ export function TimelineApp() {
 
   const comparisonBracket = useMemo(() => {
     if (selectedIds.length !== 2) return null;
-    const topA = markerTopForId(selectedIds[0], visibleEvents, range, scale, today, null);
-    const topB = markerTopForId(selectedIds[1], visibleEvents, range, scale, today, null);
+    const topA = markerTopForId(selectedIds[0], visibleEvents, range, scale, today, null, itemHeights);
+    const topB = markerTopForId(selectedIds[1], visibleEvents, range, scale, today, null, itemHeights);
     if (topA === null || topB === null) return null;
     return { topA, topB, color: bracketColor };
-  }, [selectedIds, visibleEvents, range, scale, today, bracketColor]);
+  }, [selectedIds, visibleEvents, range, scale, today, bracketColor, itemHeights]);
 
   const persistPersonalEvents = useCallback((next: TimelineEvent[]) => {
     const result = savePersonalEvents(next);
@@ -360,6 +363,7 @@ export function TimelineApp() {
   }, [zoomMode, rangeMode, scale, visibleEvents, yearScrollTarget, stickyHeaderOffsetPx]);
 
   const handleSelectSearchEvent = (id: string) => {
+    setControlsOpen(false);
     setExpandedId(id);
     const isVisible = visibleEvents.some((event) => event.id === id);
     if (!isVisible) {
@@ -386,6 +390,7 @@ export function TimelineApp() {
   };
 
   const handleToday = () => {
+    setControlsOpen(false);
     const todayIndex = toDayIndex(today);
     const currentRange = resolveTimelineRange(zoomMode, rangeMode, visibleEvents, today);
     if (todayIndex < currentRange.start || todayIndex > currentRange.end) {
@@ -447,11 +452,9 @@ export function TimelineApp() {
   };
 
   const stickyScrollMarginClass =
-    stickyHeaderOffsetPx > 0 ? undefined : "scroll-mt-36 md:scroll-mt-40";
+    stickyHeaderOffsetPx > 0 ? undefined : "scroll-mt-4 md:scroll-mt-6";
   const stickyScrollMarginStyle =
     stickyHeaderOffsetPx > 0 ? { scrollMarginTop: `${stickyHeaderOffsetPx}px` } : undefined;
-  const mainScrollPaddingClass =
-    stickyHeaderOffsetPx > 0 ? undefined : "scroll-pt-36 md:scroll-pt-40";
   const mainScrollPaddingStyle =
     stickyHeaderOffsetPx > 0
       ? ({
@@ -460,192 +463,212 @@ export function TimelineApp() {
         } as CSSProperties)
       : undefined;
 
+  const closeControls = () => setControlsOpen(false);
+
+  useEffect(() => {
+    if (!isNarrow || !controlsOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setControlsOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isNarrow, controlsOpen]);
+
   return (
-    <main
-      className={`mx-auto max-w-3xl px-4 py-4 md:px-6 md:py-8 ${mainScrollPaddingClass ?? ""}`}
-      style={mainScrollPaddingStyle}
-    >
-      <header
-        ref={stickyHeaderRef}
-        role="banner"
-        className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-[#e4e0da] bg-[#faf9f7]/95 px-4 py-2 backdrop-blur md:-mx-6 md:space-y-3 md:px-6 md:py-3"
-      >
-        <div className="flex items-start justify-between gap-4">
+    <main className="timeline-app" style={mainScrollPaddingStyle}>
+      <header role="banner" className="timeline-shell-header">
+        <div ref={stickyHeaderRef} className="timeline-mobile-bar">
           <div>
-            <p className="font-sans text-xs uppercase tracking-[0.08em] text-[#8a8680]">Human History</p>
-            <h1 className="mt-1 text-xl font-normal md:text-2xl">Human History</h1>
+            <p className="font-sans text-[10px] uppercase tracking-[0.08em] text-[#8a8680]">Human History</p>
+            <p className="text-base leading-tight">Human History</p>
           </div>
-          <div className="flex items-center gap-3">
-            <a
-              href={ADD_EVENT_ISSUE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-sans text-sm text-[#5c5854] underline underline-offset-2"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="border border-[#d8d4ce] px-3 py-1.5 font-sans text-sm"
+              onClick={handleToday}
             >
-              Contribute
-            </a>
-            <ComparisonMode enabled={compareEnabled} onToggle={handleCompareToggle} />
+              Today
+            </button>
+            <button
+              type="button"
+              className="border border-[#d8d4ce] px-3 py-1.5 font-sans text-sm"
+              aria-expanded={controlsOpen}
+              aria-controls="timeline-sidebar"
+              onClick={() => setControlsOpen((current) => !current)}
+            >
+              {controlsOpen ? "Close" : "Controls"}
+            </button>
           </div>
         </div>
-        <TimelineFilters
-          selected={categories}
-          onChange={(next) => {
-            setCategories(next);
-            applyAutoFit();
-          }}
-        />
-        <DateNavigator events={events} onSelectEvent={handleSelectSearchEvent} onJumpToYear={handleJumpToYear} />
-        <TimelineZoomControls
-          mode={zoomMode}
-          rangeLabel={rangeLabel}
-          onAutoFit={applyAutoFit}
-          onFullHistory={() => {
-            setZoomMode("full-history");
-            setRangeMode("full-history");
-            setScale(1);
-          }}
-          onZoomIn={() => {
-            captureZoomAnchor();
-            setZoomMode("custom");
-            setScale((current) => current * 1.25);
-          }}
-          onZoomOut={() => {
-            captureZoomAnchor();
-            setZoomMode("custom");
-            setScale((current) => current * 0.8);
-          }}
-          onReset={applyAutoFit}
-          onToday={handleToday}
-        />
-        <div className="flex flex-wrap items-center gap-2 font-sans text-sm">
-          <button
-            type="button"
-            className="border border-[#d8d4ce] px-3 py-1"
-            onClick={() => {
+        <aside
+          id="timeline-sidebar"
+          className="timeline-sidebar"
+          data-open={controlsOpen ? "true" : "false"}
+          data-testid="timeline-sidebar"
+        >
+          {isNarrow ? (
+            <div className="flex items-center justify-between border-b border-[#e4e0da] px-4 py-3">
+              <p className="font-sans text-sm text-[#5c5854]">Timeline controls</p>
+              <button
+                type="button"
+                className="border border-[#d8d4ce] px-3 py-1.5 font-sans text-sm"
+                onClick={closeControls}
+              >
+                Close
+              </button>
+            </div>
+          ) : null}
+          <TimelineSidebar
+            events={events}
+            categories={categories}
+            zoomMode={zoomMode}
+            rangeLabel={rangeLabel}
+            compareEnabled={compareEnabled}
+            showGaps={showGaps}
+            importError={importError}
+            saveError={saveError}
+            importInputRef={importInputRef}
+            onCategoriesChange={(next) => {
+              setCategories(next);
+              applyAutoFit();
+            }}
+            onSelectEvent={handleSelectSearchEvent}
+            onJumpToYear={(date) => {
+              closeControls();
+              handleJumpToYear(date);
+            }}
+            onAutoFit={applyAutoFit}
+            onFullHistory={() => {
+              setZoomMode("full-history");
+              setRangeMode("full-history");
+              setScale(1);
+            }}
+            onZoomIn={() => {
+              captureZoomAnchor();
+              setZoomMode("custom");
+              setScale((current) => current * 1.25);
+            }}
+            onZoomOut={() => {
+              captureZoomAnchor();
+              setZoomMode("custom");
+              setScale((current) => current * 0.8);
+            }}
+            onReset={applyAutoFit}
+            onToday={handleToday}
+            onCompareToggle={() => {
+              closeControls();
+              handleCompareToggle();
+            }}
+            onAddPersonal={() => {
+              closeControls();
               setEditingPersonal(null);
               setPersonalFormOpen(true);
               setImportError(null);
             }}
-          >
-            Add my event
-          </button>
-          <button type="button" className="border border-[#d8d4ce] px-3 py-1" onClick={handleExportPersonal}>
-            Export JSON
-          </button>
-          <button
-            type="button"
-            className="border border-[#d8d4ce] px-3 py-1"
-            onClick={() => importInputRef.current?.click()}
-          >
-            Import JSON
-          </button>
-          <label className="flex items-center gap-2 text-xs text-[#6b6762]">
-            <input type="checkbox" checked={showGaps} onChange={(event) => setShowGaps(event.target.checked)} />
-            Show time gaps
-          </label>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) await handleImportFile(file);
-            }}
+            onExportPersonal={handleExportPersonal}
+            onImportClick={() => importInputRef.current?.click()}
+            onImportFile={handleImportFile}
+            onShowGapsChange={setShowGaps}
           />
-        </div>
-        {importError ? <p className="font-sans text-xs text-[#8a3b32]">{importError}</p> : null}
-        {saveError && !compareEnabled ? <p className="font-sans text-xs text-[#8a3b32]">{saveError}</p> : null}
+        </aside>
       </header>
-      {showPersonalForm ? (
+      <div className="timeline-stage">
+        {showPersonalForm ? (
+          <div
+            ref={personalFormRegionRef}
+            data-testid="personal-event-form-region"
+            className={stickyScrollMarginClass}
+            style={stickyScrollMarginStyle}
+          >
+            <PersonalEventForm
+              key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
+              initial={editingPersonal ?? undefined}
+              onSave={handlePersonalSave}
+              onCancel={() => {
+                setPersonalFormOpen(false);
+                setEditingPersonal(null);
+              }}
+            />
+          </div>
+        ) : null}
+        {compareEnabled ? (
+          <div
+            ref={comparisonPanelRegionRef}
+            data-testid="comparison-panel-region"
+            className={stickyScrollMarginClass}
+            style={stickyScrollMarginStyle}
+          >
+            <ComparisonPanel
+              collapsed={panelCollapsed}
+              activeComparison={comparison}
+              method={compareMethod}
+              pairs={pairs}
+              saveDisabled={selectedIds.length !== 2 || !comparison}
+              saveError={saveError}
+              onMethodChange={(next) => {
+                setCompareMethod(next);
+                setSaveError(null);
+              }}
+              onSave={handleSaveComparison}
+              onRename={(id, name) => {
+                persistPairs(pairs.map((pair) => (pair.id === id ? { ...pair, name } : pair)));
+              }}
+              onDelete={(id) => {
+                persistPairs(pairs.filter((pair) => pair.id !== id));
+                if (activePairId === id) setActivePairId(null);
+              }}
+              onSelectPair={handleSelectPair}
+              onToggle={() => setPanelCollapsed((current) => !current)}
+            />
+          </div>
+        ) : null}
         <div
-          ref={personalFormRegionRef}
-          data-testid="personal-event-form-region"
+          ref={timelineSectionRef}
+          data-timeline-section
+          data-timeline-scale={scale}
           className={stickyScrollMarginClass}
           style={stickyScrollMarginStyle}
         >
-          <PersonalEventForm
-            key={editingPersonal ? `edit-${editingPersonal.id}` : "new-personal-event"}
-            initial={editingPersonal ?? undefined}
-            onSave={handlePersonalSave}
-            onCancel={() => {
-              setPersonalFormOpen(false);
-              setEditingPersonal(null);
+          <HistoricalTimeline
+            events={visibleEvents}
+            today={today}
+            zoomMode={zoomMode}
+            rangeMode={rangeMode}
+            scale={scale}
+            expandedId={expandedId}
+            selectedIds={selectedIds}
+            showGaps={showGaps}
+            compareMode={compareEnabled}
+            todaySelected={selectedIds.includes("today")}
+            comparisonBracket={comparisonBracket}
+            yearScrollTarget={yearScrollTarget}
+            yearScrollMarkerRef={yearScrollMarkerRef}
+            registerEventMarker={registerEventMarker}
+            onItemHeights={setItemHeights}
+            onSelectToday={() => handleCompareSelect("today")}
+            onToggleEvent={(id) => {
+              if (compareEnabled) {
+                handleCompareSelect(id);
+                return;
+              }
+              setExpandedId((current) => (current === id ? null : id));
             }}
+            onEditPersonalEvent={(id) => {
+              const eventToEdit = personalEvents.find((entry) => entry.id === id) ?? null;
+              if (!eventToEdit) return;
+              setPersonalFormOpen(false);
+              setEditingPersonal(eventToEdit);
+            }}
+            onDeletePersonalEvent={handlePersonalDelete}
+            todayMarkerRef={todayMarkerRef}
           />
         </div>
-      ) : null}
-      {compareEnabled ? (
-        <div
-          ref={comparisonPanelRegionRef}
-          data-testid="comparison-panel-region"
-          className={stickyScrollMarginClass}
-          style={stickyScrollMarginStyle}
-        >
-        <ComparisonPanel
-          collapsed={panelCollapsed}
-          activeComparison={comparison}
-          method={compareMethod}
-          pairs={pairs}
-          saveDisabled={selectedIds.length !== 2 || !comparison}
-          saveError={saveError}
-          onMethodChange={(next) => {
-            setCompareMethod(next);
-            setSaveError(null);
-          }}
-          onSave={handleSaveComparison}
-          onRename={(id, name) => {
-            persistPairs(pairs.map((pair) => (pair.id === id ? { ...pair, name } : pair)));
-          }}
-          onDelete={(id) => {
-            persistPairs(pairs.filter((pair) => pair.id !== id));
-            if (activePairId === id) setActivePairId(null);
-          }}
-          onSelectPair={handleSelectPair}
-          onToggle={() => setPanelCollapsed((current) => !current)}
-        />
-        </div>
-      ) : null}
-      <div
-        ref={timelineSectionRef}
-        data-timeline-section
-        data-timeline-scale={scale}
-        className={stickyScrollMarginClass}
-        style={stickyScrollMarginStyle}
-      >
-        <HistoricalTimeline
-          events={visibleEvents}
-          today={today}
-          zoomMode={zoomMode}
-          rangeMode={rangeMode}
-          scale={scale}
-          expandedId={expandedId}
-          selectedIds={selectedIds}
-          showGaps={showGaps}
-          compareMode={compareEnabled}
-          todaySelected={selectedIds.includes("today")}
-          comparisonBracket={comparisonBracket}
-          yearScrollTarget={yearScrollTarget}
-          yearScrollMarkerRef={yearScrollMarkerRef}
-          registerEventMarker={registerEventMarker}
-          onSelectToday={() => handleCompareSelect("today")}
-          onToggleEvent={(id) => {
-            if (compareEnabled) {
-              handleCompareSelect(id);
-              return;
-            }
-            setExpandedId((current) => (current === id ? null : id));
-          }}
-          onEditPersonalEvent={(id) => {
-            const eventToEdit = personalEvents.find((entry) => entry.id === id) ?? null;
-            if (!eventToEdit) return;
-            setPersonalFormOpen(false);
-            setEditingPersonal(eventToEdit);
-          }}
-          onDeletePersonalEvent={handlePersonalDelete}
-          todayMarkerRef={todayMarkerRef}
-        />
       </div>
     </main>
   );

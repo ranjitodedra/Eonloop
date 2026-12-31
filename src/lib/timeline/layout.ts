@@ -20,6 +20,8 @@ export interface LayoutOptions {
   todayDayIndex?: number;
   expandedId?: string | null;
   expandedExtraPx?: number;
+  itemHeights?: Record<string, number>;
+  rowPaddingPx?: number;
 }
 
 type Marker =
@@ -54,14 +56,22 @@ export function layoutTimeline(
   const items: LayoutItem[] = [];
   let todayTop: number | null = null;
   let top = 0;
+  const rowPaddingPx = options.rowPaddingPx ?? 12;
+  const gapAfter = (marker: Marker): number => {
+    if (marker.kind !== "event") return minGapPx;
+    const measured = options.itemHeights?.[marker.id];
+    if (!measured || measured <= 0) return minGapPx;
+    return Math.max(minGapPx, measured + rowPaddingPx);
+  };
   for (const marker of markers) {
     if (marker.kind === "today") todayTop = top;
     else items.push({ id: marker.id, top });
-    top += minGapPx;
+    top += gapAfter(marker);
   }
 
   const expandedExtraPx = options.expandedExtraPx ?? 0;
-  if (options.expandedId && expandedExtraPx > 0) {
+  const expandedMeasured = options.expandedId ? options.itemHeights?.[options.expandedId] : undefined;
+  if (options.expandedId && expandedExtraPx > 0 && !(expandedMeasured && expandedMeasured > 0)) {
     const expanded = items.find((item) => item.id === options.expandedId);
     if (expanded) {
       const threshold = expanded.top + minGapPx;

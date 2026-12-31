@@ -6,6 +6,7 @@ import type { HistoricalDate, TimelineEvent as TimelineEventType } from "@/types
 import { EventDetails } from "./EventDetails";
 import { EventThumb } from "./EventThumb";
 import { RelativeTimeLabel } from "./RelativeTimeLabel";
+import { TIMELINE_GRID_CLASS } from "@/lib/timeline/grid";
 
 export function TimelineEvent({
   event,
@@ -50,7 +51,7 @@ export function TimelineEvent({
     : formatHistoricalRange(event.start, event.end);
   const imageSrc = parseHttpUrl(event.imageUrl);
   const href = linksEnabled ? parseHttpUrl(event.url) : null;
-  const titleClass = "timeline-event-title text-left text-[17px] leading-snug";
+  const titleClass = "timeline-event-title text-left text-[16px] leading-snug md:text-[17px]";
 
   const titleInner = (
     <>
@@ -67,7 +68,7 @@ export function TimelineEvent({
         markerRef?.(element);
         if (expandedArticleRef) expandedArticleRef.current = element;
       }}
-      className="absolute left-0 right-0 grid grid-cols-[5.5rem_1.25rem_1fr] gap-x-3 md:grid-cols-[7.5rem_1.25rem_1fr]"
+      className={`absolute left-0 right-0 ${TIMELINE_GRID_CLASS}`}
       style={{ top }}
     >
       <button
@@ -89,7 +90,7 @@ export function TimelineEvent({
           }`}
         />
       </div>
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 items-start gap-2 md:gap-3">
         {reserveImageColumn ? (
           <button
             type="button"

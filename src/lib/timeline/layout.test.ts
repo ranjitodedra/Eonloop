@@ -157,6 +157,16 @@ describe("layoutTimeline", () => {
     expect(layout.items[1].top - layout.items[0].top).toBe(48);
   });
 
+  it("grows the gap when a measured event row is taller than the minimum", () => {
+    const minGapPx = 56;
+    const layout = layoutTimeline(events, range, minGapPx, {
+      itemHeights: { a: 96 },
+      rowPaddingPx: 12,
+    });
+    expect(layout.items[1].top - layout.items[0].top).toBe(108);
+    expect(layout.items[2].top - layout.items[1].top).toBe(minGapPx);
+  });
+
   it("places Today in chronological order with the same compact gap", () => {
     const minGapPx = 56;
     const layout = layoutTimeline(events, range, minGapPx, {

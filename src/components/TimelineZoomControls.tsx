@@ -20,7 +20,7 @@ export function TimelineZoomControls({
   onToday: () => void;
 }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 font-sans text-xs text-[#8a8680]">
+    <div className="mt-4 flex flex-col gap-2 font-sans text-xs text-[#8a8680]">
       <p>{rangeLabel}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onAutoFit} aria-pressed={mode === "auto-fit"}>

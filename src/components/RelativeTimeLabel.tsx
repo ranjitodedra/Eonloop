@@ -1,3 +1,3 @@
 export function RelativeTimeLabel({ text }: { text: string }) {
-  return <p className="mt-1 font-sans text-xs text-[#8a8680]">{text}</p>;
+  return <p className="mt-1 max-w-full font-sans text-xs leading-snug text-[#8a8680] [overflow-wrap:anywhere]">{text}</p>;
 }

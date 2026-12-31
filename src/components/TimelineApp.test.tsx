@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TimelineApp } from "./TimelineApp";
@@ -48,6 +48,19 @@ describe("TimelineApp zoom navigation", () => {
 
   it("keeps Today below a tall sticky header on first load", async () => {
     vi.stubGlobal(
+      "matchMedia",
+      (query: string) => ({
+        matches: query.includes("max-width: 767px") || query.includes("max-height: 500px"),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+        onchange: null,
+      }),
+    );
+    vi.stubGlobal(
       "ResizeObserver",
       class {
         private readonly callback: ResizeObserverCallback;
@@ -55,19 +68,21 @@ describe("TimelineApp zoom navigation", () => {
           this.callback = callback;
         }
         observe(target: Element) {
-          target.getBoundingClientRect = () =>
-            ({
-              height: 399,
-              width: 375,
-              top: 0,
-              left: 0,
-              bottom: 399,
-              right: 375,
-              x: 0,
-              y: 0,
-              toJSON: () => ({}),
-            }) as DOMRect;
-          this.callback([{ target, contentRect: { height: 399 } as DOMRectReadOnly } as ResizeObserverEntry], this);
+          if (target.classList.contains("timeline-mobile-bar")) {
+            target.getBoundingClientRect = () =>
+              ({
+                height: 399,
+                width: 375,
+                top: 0,
+                left: 0,
+                bottom: 399,
+                right: 375,
+                x: 0,
+                y: 0,
+                toJSON: () => ({}),
+              }) as DOMRect;
+            this.callback([{ target, contentRect: { height: 399 } as DOMRectReadOnly } as ResizeObserverEntry], this);
+          }
         }
         unobserve() {}
         disconnect() {}
@@ -91,12 +106,11 @@ describe("TimelineApp zoom navigation", () => {
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
   });
 
-  it("does not nest-scroll the mobile sticky header", async () => {
+  it("keeps sidebar controls available without nesting page scroll", async () => {
     render(<TimelineApp />);
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-    const header = screen.getByRole("banner");
-    expect(header.className).not.toMatch(/overflow-y-auto/);
-    expect(header.className).not.toMatch(/max-h-\[/);
+    const sidebar = screen.getByTestId("timeline-sidebar");
+    expect(sidebar.className).not.toMatch(/max-h-\[/);
     expect(screen.getByRole("button", { name: "Add my event" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Export JSON" })).toBeVisible();
   });
@@ -161,7 +175,7 @@ describe("TimelineApp zoom navigation", () => {
     await user.click(screen.getByRole("button", { name: "Culture" }));
     expect(screen.queryByTestId("today-marker")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Today" }));
+    await user.click(within(screen.getByTestId("timeline-sidebar")).getByRole("button", { name: "Today" }));
     expect(screen.getByRole("button", { name: "Full history" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(screen.getByTestId("today-marker")).toBeInTheDocument());
     await waitFor(() => expect(getTimelineScale()).toBeCloseTo(1, 2));
@@ -183,14 +197,14 @@ describe("TimelineApp zoom navigation", () => {
     await waitFor(() => expect(getTimelineScale()).toBeCloseTo(1, 2));
   });
 
-  it("keeps controls in a sticky header after first load", async () => {
+  it("keeps controls in the sidebar after first load", async () => {
     render(<TimelineApp />);
-  await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-    const header = screen.getByRole("banner");
-    expect(header).toHaveClass("sticky");
-    expect(screen.getByRole("button", { name: "Auto-fit" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add my event" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search events, people, or a year")).toBeInTheDocument();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    const sidebar = screen.getByTestId("timeline-sidebar");
+    expect(sidebar).toContainElement(screen.getByRole("button", { name: "Auto-fit" }));
+    expect(sidebar).toContainElement(screen.getByRole("button", { name: "Add my event" }));
+    expect(sidebar).toContainElement(screen.getByPlaceholderText("Search events, people, or a year"));
+    expect(screen.getByTestId("timeline-sidebar").closest("main")).toHaveClass("timeline-app");
   });
 
   it("Reset returns to Auto-fit and updates the visible range label", async () => {
@@ -250,7 +264,7 @@ describe("TimelineApp zoom navigation", () => {
     await user.click(screen.getByRole("button", { name: "Culture" }));
     expect(screen.queryByText(/Visible:.*Today/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Today" }));
+    await user.click(within(screen.getByTestId("timeline-sidebar")).getByRole("button", { name: "Today" }));
 
     expect(screen.getByRole("button", { name: "Full history" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/Visible:.*Today/)).toBeInTheDocument();
@@ -343,15 +357,10 @@ describe("TimelineApp zoom navigation", () => {
     expect(header).not.toContainElement(screen.getByLabelText(/^Date or range$/i));
   });
 
-  function expectMainChildImmediatelyAfterHeader(childMatcher: (child: Element) => boolean) {
-    const header = screen.getByRole("banner");
-    const main = header.parentElement;
-    expect(main).toBeTruthy();
-    const children = Array.from(main!.children);
-    const headerIndex = children.indexOf(header);
-    const nextChild = children[headerIndex + 1];
-    expect(nextChild).toBeTruthy();
-    expect(childMatcher(nextChild!)).toBe(true);
+  function expectInsideTimelineStage(childMatcher: (stage: Element) => boolean) {
+    const stage = document.querySelector(".timeline-stage");
+    expect(stage).toBeTruthy();
+    expect(childMatcher(stage!)).toBe(true);
   }
 
   it("scrolls the personal event form into view after Add my event", async () => {
@@ -364,7 +373,7 @@ describe("TimelineApp zoom navigation", () => {
 
     const dateField = screen.getByLabelText(/^Date or range$/i);
     const formRegion = screen.getByTestId("personal-event-form-region");
-    expectMainChildImmediatelyAfterHeader((child) => child.contains(dateField));
+    expectInsideTimelineStage((stage) => stage.contains(dateField));
     expect(formRegion).toContainElement(dateField);
     await waitFor(() => {
       expect(
@@ -377,7 +386,20 @@ describe("TimelineApp zoom navigation", () => {
     });
   });
 
-  it("uses measured sticky header height as scroll-margin on personal form and comparison panel", async () => {
+  it("uses measured mobile bar height as scroll-margin on personal form and comparison panel", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) => ({
+        matches: query.includes("max-width: 767px") || query.includes("max-height: 500px"),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+        onchange: null,
+      }),
+    );
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -386,6 +408,7 @@ describe("TimelineApp zoom navigation", () => {
           this.callback = callback;
         }
         observe(target: Element) {
+          if (!target.classList.contains("timeline-mobile-bar")) return;
           target.getBoundingClientRect = () =>
             ({
               height: 280,
@@ -433,7 +456,7 @@ describe("TimelineApp zoom navigation", () => {
 
     const panelHint = screen.getByText("Select two events.");
     const panelRegion = screen.getByTestId("comparison-panel-region");
-    expectMainChildImmediatelyAfterHeader((child) => child.contains(panelHint));
+    expectInsideTimelineStage((stage) => stage.contains(panelHint));
     expect(panelRegion).toContainElement(panelHint);
     await waitFor(() => {
       expect(
@@ -444,6 +467,35 @@ describe("TimelineApp zoom navigation", () => {
         ),
       ).toBe(true);
     });
+  });
+
+  it("opens the phone controls drawer without covering the timeline permanently", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) => ({
+        matches: query.includes("max-width: 767px") || query.includes("max-height: 500px"),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+        onchange: null,
+      }),
+    );
+    const user = userEvent.setup();
+    render(<TimelineApp />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Controls" })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Controls" }));
+    expect(screen.getByTestId("timeline-sidebar")).toHaveAttribute("data-open", "true");
+    expect(screen.getByPlaceholderText("Search events, people, or a year")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    expect(screen.getByTestId("timeline-sidebar")).toHaveAttribute("data-open", "false");
+    expect(screen.getByText("Select two events.")).toBeInTheDocument();
+
+    vi.unstubAllGlobals();
   });
 
   it("links Contribute to the add-event form", () => {

@@ -4,12 +4,18 @@ function measureHeight(element: HTMLElement): number {
   return Math.ceil(element.getBoundingClientRect().height);
 }
 
-export function useStickyHeaderOffset(headerRef: RefObject<HTMLElement | null>): number {
+export function useStickyHeaderOffset(
+  headerRef: RefObject<HTMLElement | null>,
+  remeasureKey?: unknown,
+): number {
   const [offsetPx, setOffsetPx] = useState(0);
 
   useEffect(() => {
     const header = headerRef.current;
-    if (!header || typeof ResizeObserver === "undefined") return;
+    if (!header || typeof ResizeObserver === "undefined") {
+      setOffsetPx(0);
+      return;
+    }
 
     const sync = () => {
       setOffsetPx(measureHeight(header));
@@ -22,7 +28,7 @@ export function useStickyHeaderOffset(headerRef: RefObject<HTMLElement | null>):
     sync();
     observer.observe(header);
     return () => observer.disconnect();
-  }, [headerRef]);
+  }, [headerRef, remeasureKey]);
 
   return offsetPx;
 }
